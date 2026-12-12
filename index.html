@@ -12981,6 +12981,7 @@ try{
       if(Math.hypot(a+30,b+50)<12)return true;if(Math.abs(a-40)<12&&Math.abs(b+55)<12)return true;
       if(a>6&&a<74&&b>-28&&b<76)return true;
       if(Math.pow((a+42)/36,2)+Math.pow((b-25)/46,2)<1)return true;
+      if(a>-40&&a<-12&&b>-92&&b<-68)return true;if(a>8&&a<36&&b>-92&&b<-68)return true;
       if(Math.abs(a+42)<6&&b<-14&&b>-30)return true;
       return false};
     for(var k=0;k<170&&spots.length<70;k++){var t=Math.random()*TAU,r=78+Math.random()*14,a=Math.cos(t)*r,b=Math.sin(t)*r;if(b<-92&&Math.abs(a)<10)continue;if(!taken(a,b))spots.push([a,b,.8+Math.random()*.6])}
@@ -13320,7 +13321,7 @@ try{
     if(typeof clearCityInput==='function')clearCityInput();document.body.classList.add('jb-ride');ac();
   }
   function endRide(){
-    var kind=RIDE.kind,e=ENTRY[kind];RIDE.on=false;RIDE.kind='';document.body.classList.remove('jb-ride');
+    var kind=RIDE.kind,e=ENTRY[kind];RIDE.on=false;RIDE.kind='';RIDE.free=false;document.body.classList.remove('jb-ride');
     var a=avatar();if(a){a.visible=true;if(a.userData.legs)a.userData.legs.forEach(function(l){l.rotation.x=0});a.rotation.set(0,0,0)}
     if(e){var p=toW(e.a,e.b);city.pos.set(p.x,GY,p.z);city.heading=city.orbit=yawL(e.yaw);city.pitch=.28}
     windOff();musicOff();if(typeof syncCityHud==='function')syncCityHud();
@@ -13346,7 +13347,8 @@ try{
   }
   if(typeof juniorCityAction==='function'){var oj=juniorCityAction;juniorCityAction=function(){var a=null;try{a=act()}catch(e){console.warn(e)}return a||oj()}}
   var oAct=W.jbAction;W.jbAction=function(){return act()||(oAct&&oAct())};
-  W.rideStatus=function(){if(!RIDE.on)return null;return {coaster:['🎢','롤러코스터 타는 중'],ferris:['🎡','대관람차 타는 중'],carousel:['🎠','회전목마 타는 중'],safari:['🦁','사파리 구경 중']}[RIDE.kind]};
+  var STATUS={coaster:['🎢','롤러코스터 타는 중'],ferris:['🎡','대관람차 타는 중'],carousel:['🎠','회전목마 타는 중'],safari:['🦁','사파리 구경 중']};
+  W.rideStatus=function(){if(!RIDE.on)return null;return STATUS[RIDE.kind]||null};
   var oLand=W.landName;W.landName=function(){if(cityArea()==='busan'&&city.active){if(onBridge(city.pos.x,city.pos.z))return '정빈랜드 다리';var L=toL(city.pos.x,city.pos.z);if(Math.hypot(L.a,L.b)<PR)return '정빈랜드'}return oLand?oLand():''};
 
   /* ---------- 걷기 영역·바닥 ---------- */
@@ -13403,7 +13405,7 @@ try{
       if(!FR.top&&prog>PI*.92){FR.top=true;say('와, 꼭대기예요! 바다가 다 보여요','🌊 와, 꼭대기예요! 바다가 다 보여요')}
       if(prog>=FR.end){FR.on=false;say('대관람차 끝! 내려요','🎡 대관람차 끝! 내려요');endRide()}}
     if(CR.on){CR.t+=dt;if(CR.t>34){CR.on=false;say('회전목마 끝! 또 타요','🎠 회전목마 끝! 또 타요');endRide()}}
-    if(RIDE.on){RIDE.t+=dt;if(RIDE.hold){city.pos.x=RIDE.hold.x;city.pos.z=RIDE.hold.z}
+    if(RIDE.on){RIDE.t+=dt;if(RIDE.hold&&!RIDE.free){city.pos.x=RIDE.hold.x;city.pos.z=RIDE.hold.z}
       if(RIDE.waiting&&CO.ride){RIDE.waiting=false}
       if(RIDE.waiting&&!CO.want&&!CO.ride)RIDE.waiting=false}
     /* 도착 안내 */
@@ -13421,7 +13423,7 @@ try{
   function sit(a,legs){if(a.userData.legs)a.userData.legs.forEach(function(l){l.rotation.x=legs==null?-1.45:legs})}
   function lw(v){return v.applyMatrix4(park.matrixWorld)}
   r.render=function(s,c){
-    if(s!==scene||!RIDE.on)return oR(s,c);
+    if(s!==scene||!RIDE.on||!{coaster:1,ferris:1,carousel:1,safari:1}[RIDE.kind])return oR(s,c);
     var a=avatar(),mini=scene.getObjectByName('mini-me-companion');if(mini)mini.visible=false;
     park.updateMatrixWorld();var pq=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().extractRotation(park.matrixWorld));
     var k=RIDE.kind,m=RIDE.mode,banked=false;
@@ -13460,8 +13462,288 @@ try{
     if(banked)c.up.copy(UP);
     return out;
   };
+  W.park.kit={startRide:startRide,endRide:endRide,say:say,ac:ac,mergeKids:mergeKids,M:M,G:G,add:add,tex:tex,label:label,signPlane:signPlane,block:block,blockCircle:blockCircle,quad:quad,glow:glow,beam:beam,GY:GY,park:park,live:live,RIDE:RIDE,WV:WV,yawL:yawL,STATUS:STATUS,PR:PR};
   W.ready7m=true;
 }catch(e){console.warn('확장 7-13 정빈랜드',e)}
+})();
+</script>
+
+<script>
+/* ===== 정빈 월드 확장 7-14: 정빈랜드 2차 — 바이킹 · 범퍼카 · 퍼레이드 · 불꽃놀이 ===== */
+(function(){
+'use strict';
+try{
+  var W=window.jbWorld;if(!W||!W.park||!W.park.kit)return;
+  var P=W.park,K=P.kit,PI=Math.PI,TAU=PI*2,GY=K.GY,M=K.M,G=K.G,add=K.add,RIDE=K.RIDE,park=K.park,live=K.live;
+  function V3(x,y,z){return new T.Vector3(x,y,z)}
+  var FONT='"Apple SD Gothic Neo","Noto Sans KR",sans-serif';
+  function lw(v){park.updateMatrixWorld();return v.applyMatrix4(park.matrixWorld)}
+  var say=K.say;
+  K.STATUS.viking=['🏴‍☠️','바이킹 타는 중'];K.STATUS.bumper=['🚗','범퍼카 타는 중'];
+
+  /* =====================================================================
+     1) 바이킹
+     ===================================================================== */
+  var VK={a:-26,b:-80,H:12.5,L:10,ang:0,amp:0,t:0,state:'idle',demo:12,ride:false,peak:0};
+  var vk=new T.Group();vk.position.set(VK.a,GY,VK.b);live.add(vk);
+  var swing=new T.Group();swing.position.y=VK.H;vk.add(swing);
+  (function(){
+    var frameM=M('#3a7bd5',{metalness:.35,roughness:.4}),wood=M('#8a4b2a',{roughness:.7}),red=M('#c0392b',{roughness:.5}),gold=M('#e8c25a',{metalness:.7,roughness:.25});
+    var base=new T.Group();base.position.set(VK.a,GY,VK.b);park.add(base);
+    [-1,1].forEach(function(sb){[-1,1].forEach(function(sa){K.beam(base,frameM,V3(sa*5.5,0,sb*3.4),V3(0,VK.H,sb*2.6),.28,8)});K.block(VK.a,VK.b+sb*3.4,.6)});
+    K.beam(base,frameM,V3(0,VK.H,-2.8),V3(0,VK.H,2.8),.35,10);
+    add(base,G.box,M('#d9dde2'),0,.11,-6.2,6,.22,3);
+    K.signPlane(base,'🏴‍☠️ 바이킹','',0,3,-7.8,3.4,0,'#c0392b');
+    /* 배 */
+    var ship=new T.Group();ship.position.y=-VK.L;swing.add(ship);
+    var hull=new T.Mesh(new T.CylinderGeometry(1.7,1.7,12,20,1,false,PI/2,PI),wood);hull.rotation.z=PI/2;hull.scale.set(1,1,1.25);hull.position.y=.6;ship.add(hull);
+    var deck=add(ship,G.box,M('#b5835a'),0,.62,0,12,.15,4.1);
+    [-1,1].forEach(function(s){var end=add(ship,G.box,wood,s*6.6,1.6,0,1.8,2.4,3.4,0,s*.5);
+      add(ship,G.box,red,0,1.0,s*2.08,12.4,.5,.12)});
+    /* 용 머리·꼬리 */
+    var hd=new T.Group();hd.position.set(7.6,3.2,0);ship.add(hd);add(hd,G.cyl,M('#2f9e44'),0,0,0,.7,2.6,.7,0,-.4);add(hd,G.ball,M('#2f9e44'),.5,1.4,0,1.2,.9,.9);add(hd,G.cone,gold,1.1,1.4,0,.5,.8,.5,0,-PI/2);
+    [-1,1].forEach(function(s){add(hd,G.ball,M('#ffd23f'),.7,1.6,s*.35,.22)});
+    add(ship,G.cone,M('#2f9e44'),-7.6,3.4,0,.8,2.6,.8,0,.5);
+    /* 방패 */
+    var sc=['#ffd23f','#3ec1d3','#ff5d73','#ffffff'];
+    for(var i=0;i<7;i++)[-1,1].forEach(function(s){var sh=add(ship,new T.CylinderGeometry(.42,.42,.1,14),M(sc[(i+(s>0?1:0))%4],{metalness:.3,roughness:.4}),-4.5+i*1.5,1.05,s*2.16);sh.rotation.x=PI/2});
+    /* 의자 줄 */
+    for(i=0;i<6;i++){var x=-5+i*2;add(ship,G.box,M('#2a2e35'),x,.95,0,.5,.5,3.6);add(ship,G.box,gold,x+.32,1.35,0,.08,.08,3.6)}
+    /* 팔 */
+    [-1,1].forEach(function(s){K.beam(swing,M('#c0c6cc',{metalness:.6}),V3(0,0,s*2.5),V3(-3.2,-VK.L+1.2,s*1.9),.16,8);K.beam(swing,M('#c0c6cc',{metalness:.6}),V3(0,0,s*2.5),V3(3.2,-VK.L+1.2,s*1.9),.16,8)});
+    ship.traverse(function(o){if(o.isMesh)o.castShadow=true});
+    K.mergeKids(ship);
+  })();
+  for(var k2=-8;k2<=8;k2+=2)K.block(VK.a+k2,VK.b,1.6);
+  P.entry.viking={a:VK.a,b:VK.b-8,yaw:0};
+
+  /* =====================================================================
+     2) 범퍼카
+     ===================================================================== */
+  var BC={a:22,b:-80,ha:9,hb:6,cars:[],t:0,ride:false,bumpAt:0};
+  (function(){
+    var g=new T.Group();g.position.set(BC.a,GY,BC.b);park.add(g);
+    add(g,G.box,new T.MeshStandardMaterial({map:K.tex(256,256,function(c,w,h){c.fillStyle='#3d4451';c.fillRect(0,0,w,h);c.strokeStyle='#4c5566';c.lineWidth=3;for(var i=0;i<=8;i++){c.beginPath();c.moveTo(i*w/8,0);c.lineTo(i*w/8,h);c.stroke();c.beginPath();c.moveTo(0,i*h/8);c.lineTo(w,i*h/8);c.stroke()}}),roughness:.35,metalness:.3}),0,.1,0,BC.ha*2+1,.2,BC.hb*2+1);
+    var rub=M('#f2c230',{roughness:.6});
+    add(g,G.box,rub,0,.45,-BC.hb-.4,BC.ha*2+1.6,.5,.4);add(g,G.box,rub,0,.45,BC.hb+.4,BC.ha*2+1.6,.5,.4);add(g,G.box,rub,-BC.ha-.4,.45,0,.4,.5,BC.hb*2+1.6);add(g,G.box,rub,BC.ha+.4,.45,0,.4,.5,BC.hb*2+1.6);
+    var pole=M('#c0c6cc',{metalness:.6});[[-1,-1],[1,-1],[-1,1],[1,1]].forEach(function(q){add(g,G.cyl,pole,q[0]*(BC.ha+.5),2.6,q[1]*(BC.hb+.5),.3,5.2,.3);K.block(BC.a+q[0]*(BC.ha+.5),BC.b+q[1]*(BC.hb+.5),.4)});
+    add(g,G.box,new T.MeshStandardMaterial({color:'#20242c',roughness:.5,metalness:.4}),0,5.2,0,BC.ha*2+1.4,.12,BC.hb*2+1.4);
+    var roofT=new T.MeshStandardMaterial({map:K.tex(256,32,function(c,w,h){for(var i=0;i<16;i++){c.fillStyle=i%2?'#ffffff':'#7048e8';c.fillRect(i*w/16,0,w/16,h)}}),roughness:.5});
+    add(g,G.box,roofT,0,5.6,0,BC.ha*2+2.4,.5,BC.hb*2+2.4);
+    var bulbs=new T.InstancedMesh(G.ball,K.glow('#fff1b8',1.6),40),d=new T.Object3D(),n=0;
+    for(var i=0;i<20;i++){var t=i/19;[-1,1].forEach(function(s){d.position.set(-BC.ha+t*BC.ha*2,5.0,s*(BC.hb+.2));d.scale.setScalar(.24);d.updateMatrix();bulbs.setMatrixAt(n++,d.matrix)})}g.add(bulbs);
+    K.signPlane(g,'🚗 범퍼카','',0,6.5,-BC.hb-1.3,4,0,'#7048e8');
+    /* 울타리(입구 빼고) */
+    for(i=-BC.ha;i<=BC.ha;i+=1.5){if(Math.abs(i)>1.6)K.block(BC.a+i,BC.b-BC.hb-.4,.45);K.block(BC.a+i,BC.b+BC.hb+.4,.45)}
+    for(i=-BC.hb;i<=BC.hb;i+=1.5){K.block(BC.a-BC.ha-.4,BC.b+i,.45);K.block(BC.a+BC.ha+.4,BC.b+i,.45)}
+    /* 차 */
+    var cols=['#ff5d73','#3ec1d3','#7bd389','#ffd23f','#b388eb','#ff9f43'];
+    for(i=0;i<6;i++){var car=new T.Group();g.add(car);var cm=M(cols[i],{roughness:.3,metalness:.25});
+      var body=add(car,G.ball,cm,0,.55,0,1.7,.7,2.2);add(car,new T.TorusGeometry(1,.16,6,24),M('#2a2a2a'),0,.4,0,1.0,1.25,1,0,0,PI/2);
+      add(car,G.box,M('#2a2e35'),0,.95,-.35,1.1,.7,.25);add(car,G.box,M('#2a2e35'),0,.75,-.05,1.1,.12,.7);
+      var sw=add(car,G.cyl,M('#2a2a2a'),0,1.0,.45,.45,.06,.45,0,0,-.9);
+      add(car,G.cyl,pole,0,2.6,-.6,.06,3.4,.06);add(car,G.ball,K.glow('#ffe066',2),0,4.35,-.6,.22);
+      car.traverse(function(o){if(o.isMesh)o.castShadow=true});K.mergeKids(car);
+      var p={g:car,x:-BC.ha+2+i*2.9,z:(i%2?2.5:-2.5),vx:0,vz:0,yaw:i*1.1,spin:0,ai:i>0,tx:0,tz:0,tt:0};
+      car.position.set(p.x,0,p.z);BC.cars.push(p)}
+  })();
+  P.entry.bumper={a:BC.a,b:BC.b-BC.hb-2.6,yaw:0};
+  function thud(v){var a=K.ac();if(!a)return;var o=a.createOscillator(),g=a.createGain();o.type='sine';o.frequency.setValueAtTime(140,a.currentTime);o.frequency.exponentialRampToValueAtTime(50,a.currentTime+.18);g.gain.setValueAtTime(Math.min(.35,v*.08),a.currentTime);g.gain.exponentialRampToValueAtTime(.0001,a.currentTime+.22);o.connect(g).connect(a.destination);o.start();o.stop(a.currentTime+.25)}
+  function bumperStep(dt){
+    var cars=BC.cars,me=cars[0];
+    cars.forEach(function(c,i){
+      var want=null,thr=0;
+      if(i===0&&BC.ride){var dx=BC.in.dx,dz=BC.in.dz,m=Math.hypot(dx,dz);if(m>.002){/* 세상 방향 → 경기장 안 방향 */var l=P.toL(C0.x+dx,C0.z+dz),l0=P.toL(C0.x,C0.z);want=Math.atan2(l.a-l0.a,l.b-l0.b);thr=Math.min(1,m/Math.max(dt,.001)/3)}}
+      else if(c.ai){c.tt-=dt;if(c.tt<=0){c.tt=2+Math.random()*3;if(BC.ride&&Math.random()<.45){c.tx=me.x;c.tz=me.z}else{c.tx=(Math.random()*2-1)*(BC.ha-1.5);c.tz=(Math.random()*2-1)*(BC.hb-1.5)}}
+        want=Math.atan2(c.tx-c.x,c.tz-c.z);thr=.7}
+      else if(!BC.ride){thr=0}
+      if(want!=null){var df=want-c.yaw;while(df>PI)df-=TAU;while(df<-PI)df+=TAU;c.yaw+=Math.max(-3*dt,Math.min(3*dt,df));var acc=thr*7*Math.max(.15,Math.cos(df));c.vx+=Math.sin(c.yaw)*acc*dt;c.vz+=Math.cos(c.yaw)*acc*dt}
+      var sp=Math.hypot(c.vx,c.vz),max=i===0?5.2:3.8;if(sp>max){c.vx*=max/sp;c.vz*=max/sp}
+      var fr=Math.exp(-dt*(thr>0?.6:1.8));c.vx*=fr;c.vz*=fr;
+      c.x+=c.vx*dt;c.z+=c.vz*dt;c.yaw+=c.spin*dt;c.spin*=Math.exp(-dt*2.5);
+      var R=1.05,hit=0;
+      if(c.x<-BC.ha+R){c.x=-BC.ha+R;hit=Math.abs(c.vx);c.vx=Math.abs(c.vx)*.6}if(c.x>BC.ha-R){c.x=BC.ha-R;hit=Math.abs(c.vx);c.vx=-Math.abs(c.vx)*.6}
+      if(c.z<-BC.hb+R){c.z=-BC.hb+R;hit=Math.max(hit,Math.abs(c.vz));c.vz=Math.abs(c.vz)*.6}if(c.z>BC.hb-R){c.z=BC.hb-R;hit=Math.max(hit,Math.abs(c.vz));c.vz=-Math.abs(c.vz)*.6}
+      if(hit>1.5&&i===0&&BC.ride)bumped(hit);
+    });
+    for(var i=0;i<cars.length;i++)for(var j=i+1;j<cars.length;j++){var a=cars[i],b=cars[j],dx=b.x-a.x,dz=b.z-a.z,d=Math.hypot(dx,dz);if(d<2.1&&d>.001){var nx=dx/d,nz=dz/d,ov=2.1-d;a.x-=nx*ov/2;a.z-=nz*ov/2;b.x+=nx*ov/2;b.z+=nz*ov/2;
+      var rv=(b.vx-a.vx)*nx+(b.vz-a.vz)*nz;if(rv<0){var imp=-rv*1.1;a.vx-=nx*imp*.5;a.vz-=nz*imp*.5;b.vx+=nx*imp*.5;b.vz+=nz*imp*.5;a.spin+=(Math.random()-.5)*imp;b.spin+=(Math.random()-.5)*imp;
+        if(BC.ride&&(i===0||j===0)&&imp>.8)bumped(imp);else if(imp>1.5&&near())thud(imp*.4)}}}
+    cars.forEach(function(c){c.g.position.set(c.x,0,c.z);c.g.rotation.y=c.yaw;c.g.children.forEach(function(m){})});
+  }
+  var C0={x:0,z:0};
+  function near(){return Math.hypot(cam.position.x-P.C.x,cam.position.z-P.C.z)<200}
+  function bumped(v){thud(v);var t=performance.now();if(t-BC.bumpAt>6000){BC.bumpAt=t;say('쿵! 부딪혔어요!','💥 쿵! 부딪혔어요!')}}
+
+  /* =====================================================================
+     3) 퍼레이드
+     ===================================================================== */
+  var PD={on:false,u:0,speed:1.7,last:-999,floats:[],music:null};
+  var proute=new T.CatmullRomCurve3([V3(3.2,0,-84),V3(3.2,0,-62),V3(12,0,-50),V3(19,0,-38),V3(12,0,-25),V3(0,0,-20),V3(-12,0,-25),V3(-19,0,-38),V3(-12,0,-50),V3(-3.2,0,-62),V3(-3.2,0,-84),V3(0,0,-88)],true,'centripetal');
+  var PL=proute.getLength();
+  function mascot(col,face){var g=new T.Group(),m=M(col,{roughness:.6});add(g,G.ball,m,0,.9,0,.9,1.1,.8);add(g,G.ball,m,0,1.85,0,.85);[-1,1].forEach(function(s){add(g,G.ball,m,s*.3,2.25,0,.3)});add(g,G.ball,M(face||'#fff3e0'),0,1.8,.36,.45,.35,.12);
+    var arms=[];[-1,1].forEach(function(s){var pv=new T.Group();pv.position.set(s*.42,1.25,0);g.add(pv);add(pv,G.cyl,m,0,-.3,0,.2,.6,.2);arms.push(pv)});[-1,1].forEach(function(s){add(g,G.ball,M('#1c1c1c'),s*.13,1.92,.42,.07)});g.userData.arms=arms;return g}
+  function floatBase(col){var g=new T.Group();add(g,G.box,M(col,{roughness:.45}),0,.6,0,3.4,.8,5.2);add(g,G.box,M('#2a2e35'),0,.25,0,3.0,.3,4.8);
+    [-1.3,1.3].forEach(function(x){[-1.8,1.8].forEach(function(z){var w=add(g,G.cyl,M('#2a2a2a'),x*1.05,.35,z,.6,.25,.6);w.rotation.z=PI/2})});
+    var bl=new T.InstancedMesh(G.ball,K.glow('#fff1b8',1.8),20),d=new T.Object3D();for(var i=0;i<20;i++){var t=i/20*TAU;d.position.set(Math.cos(t)*1.75,1.05,Math.sin(t)*2.65);d.scale.setScalar(.2);d.updateMatrix();bl.setMatrixAt(i,d.matrix)}g.add(bl);return g}
+  (function(){
+    var defs=[
+      function(g){/* 북 치는 곰 + 깃발 */var b=mascot('#8a5a3a');b.position.set(0,1,0);g.add(b);add(g,G.cyl,M('#e0342b'),0,1.9,1.1,1.1,.7,1.1,0,0,PI/2);
+        [-1,1].forEach(function(s){add(g,G.cyl,M('#c0c6cc'),s*1.3,2.2,-1.8,.06,3,.06);add(g,G.box,M(s<0?'#ffd23f':'#3ec1d3'),s*1.3+s*.5,3.3,-1.8,1,.6,.05)});return [b]},
+      function(g){/* 큰 케이크 */[[1.4,1.2,'#ffd6e7'],[1.05,1,'#fff3c4'],[.7,.9,'#d6ecff']].forEach(function(c,i){add(g,new T.CylinderGeometry(c[0],c[0],c[1],24),M(c[2]),0,1.6+i*1.0,0)});
+        for(var i=0;i<8;i++){var t=i/8*TAU;add(g,G.cyl,M('#ff5d73'),Math.cos(t)*.5,4.3,Math.sin(t)*.5,.08,.5,.08);add(g,G.ball,K.glow('#ffb84a',2),Math.cos(t)*.5,4.65,Math.sin(t)*.5,.14)}
+        var r=mascot('#ffffff','#ffe3ec');r.position.set(0,1,1.9);r.scale.setScalar(.8);g.add(r);return [r]},
+      function(g){/* 공룡 풍선 */var dm=M('#51cf66',{roughness:.3});add(g,G.ball,dm,0,3,0,2.4,2.2,3.2);add(g,G.cyl,dm,0,4.6,1.3,.9,2.4,.9,0,0,.5);add(g,G.ball,dm,0,5.8,2.0,1.3,1.1,1.6);
+        [-1,1].forEach(function(s){add(g,G.ball,M('#1c1c1c'),s*.45,6.1,2.65,.18);add(g,G.cyl,dm,s*.9,1.6,.8,.5,1.4,.5);add(g,G.cyl,dm,s*.9,1.6,-.8,.5,1.4,.5)});
+        add(g,G.cone,dm,0,3.2,-2.6,.8,2.4,.8,0,0,-PI/2);for(var i=0;i<5;i++)add(g,G.cone,M('#ffd23f'),0,4.1-i*.05,1.2-i*.8,.45,.7,.2);return []},
+      function(g){/* 성 */var w=M('#f8f0ff'),r=M('#b388eb');add(g,G.box,w,0,1.9,0,2.6,1.8,3.6);[[-1,-1],[1,-1],[-1,1],[1,1]].forEach(function(q){add(g,G.cyl,w,q[0]*1.2,2.6,q[1]*1.6,.8,3.2,.8);add(g,G.cone,r,q[0]*1.2,4.7,q[1]*1.6,1.1,1.2,1.1)});
+        add(g,G.cyl,w,0,3.8,0,1.2,2.6,1.2);add(g,G.cone,M('#ff5d8f'),0,5.8,0,1.7,1.8,1.7);add(g,G.box,M('#ffd23f'),0,6.95,0,.05,.5,.7);
+        var p=mascot('#ffd6e7');p.position.set(0,1,2.2);p.scale.setScalar(.75);g.add(p);return [p]},
+      function(g){/* 로켓 */add(g,G.cyl,M('#ffffff'),0,3,0,1.4,3.4,1.4);add(g,G.cone,M('#e0342b'),0,5.5,0,1.4,1.6,1.4);add(g,G.ball,M('#9fd8ff'),0,3.6,.66,.6,.6,.2);
+        [0,1,2].forEach(function(k){var t=k/3*TAU;add(g,G.box,M('#e0342b'),Math.sin(t)*.75,1.6,Math.cos(t)*.75,.12,1.4,.9,t)});
+        var fl=add(g,G.cone,K.glow('#ff9f43',2.5),0,1.0,0,.9,1.2,.9,0,PI);var s=mascot('#7048e8');s.position.set(1.2,1,1.8);s.scale.setScalar(.7);g.add(s);return [s]}
+    ];
+    var cols=['#e0342b','#ff8cc6','#3ec1d3','#7048e8','#2f5fa8'];
+    defs.forEach(function(fn,i){var g=floatBase(cols[i]),mas=fn(g);g.visible=false;g.traverse(function(o){if(o.isMesh)o.castShadow=true});park.add(g);PD.floats.push({g:g,off:i*10.5,mascots:mas})});
+  })();
+  var march=[523,523,659,784,784,659,523,587,659,587,523,392,523,523,659,784,880,784,659,587,523];
+  function paradeMusic(on){var a=K.ac();if(on&&!PD.music&&a){var i=0;PD.music=setInterval(function(){if(!PD.on){paradeMusic(false);return}var dd=distToPlayer();if(dd>70)return;var f=march[i%march.length];i++;var o=a.createOscillator(),g=a.createGain();o.type='square';o.frequency.value=f;var v=.05*Math.max(0,1-dd/70);g.gain.setValueAtTime(.0001,a.currentTime);g.gain.exponentialRampToValueAtTime(Math.max(.0002,v),a.currentTime+.02);g.gain.exponentialRampToValueAtTime(.0001,a.currentTime+.24);o.connect(g).connect(a.destination);o.start();o.stop(a.currentTime+.26);
+      if(i%2===0){var o2=a.createOscillator(),g2=a.createGain();o2.type='sine';o2.frequency.value=80;g2.gain.setValueAtTime(Math.max(.0002,v*2),a.currentTime);g2.gain.exponentialRampToValueAtTime(.0001,a.currentTime+.15);o2.connect(g2).connect(a.destination);o2.start();o2.stop(a.currentTime+.16)}},260)}
+    if(!on&&PD.music){clearInterval(PD.music);PD.music=null}}
+  function distToPlayer(){var l=P.toL(city.pos.x,city.pos.z);return Math.hypot(l.a,l.b+50)}
+  function startParade(){if(PD.on)return;PD.on=true;PD.u=0;PD.last=performance.now()/1000;K.ac();paradeMusic(true);say('퍼레이드가 시작돼요! 광장으로 와요','🎉 퍼레이드가 시작돼요! 광장으로 와요')}
+  var tq=V3(),tt2=V3();
+  function paradeStep(dt,t){
+    if(!PD.on)return;PD.u+=PD.speed*dt;var alive=0;
+    PD.floats.forEach(function(f){var s=PD.u-f.off;if(s<0||s>PL){f.g.visible=false;if(s<0)alive++;return}alive++;
+      f.g.visible=true;var u=s/PL;proute.getPointAt(u,tq);proute.getTangentAt(u,tt2);f.g.position.set(tq.x,GY,tq.z);f.g.rotation.y=Math.atan2(tt2.x,tt2.z);
+      f.mascots.forEach(function(m,i){var ar=m.userData.arms;if(ar){ar[0].rotation.z=-1.2+Math.sin(t*5+i)*.8;ar[1].rotation.z=1.2-Math.sin(t*5+i+1)*.8}m.position.y=1+Math.abs(Math.sin(t*4+i))*.25})});
+    if(!alive){PD.on=false;paradeMusic(false);if(distToPlayer()<90)say('퍼레이드 끝! 안녕!','🎉 퍼레이드 끝! 안녕!')}
+  }
+
+  /* =====================================================================
+     4) 불꽃놀이
+     ===================================================================== */
+  var FWK={on:false,t:0,dur:0,next:0,prevMode:null,autoAt:0,shells:[],max:2600};
+  var fgeo=new T.BufferGeometry(),fpos=new Float32Array(FWK.max*3),fcol=new Float32Array(FWK.max*3),fvel=new Float32Array(FWK.max*3),flife=new Float32Array(FWK.max),fbase=new Float32Array(FWK.max*3),fhead=0;
+  fgeo.setAttribute('position',new T.BufferAttribute(fpos,3));fgeo.setAttribute('color',new T.BufferAttribute(fcol,3));
+  var dotTex=K.tex(64,64,function(c,w,h){var g=c.createRadialGradient(32,32,0,32,32,32);g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(.35,'rgba(255,255,255,.7)');g.addColorStop(1,'rgba(255,255,255,0)');c.fillStyle=g;c.fillRect(0,0,w,h)});
+  var fmat=new T.PointsMaterial({size:3.6,map:dotTex,vertexColors:true,transparent:true,depthWrite:false,blending:T.AdditiveBlending,sizeAttenuation:true,fog:false});
+  var fpts=new T.Points(fgeo,fmat);fpts.frustumCulled=false;fpts.renderOrder=20;scene.add(fpts);
+  for(var q=0;q<FWK.max;q++){fpos[q*3+1]=-999}
+  var shellMat=new T.MeshBasicMaterial({color:'#fff4d0'});
+  var PAL=[[1,.35,.4],[1,.85,.3],[.35,.85,1],[.5,1,.5],[.8,.5,1],[1,.6,.2],[1,1,1]];
+  function boom(p,big){var a=K.ac();if(!a)return;var d=cam.position.distanceTo(p),delay=Math.min(.5,d/340);
+    var len=a.sampleRate*.9,buf=a.createBuffer(1,len,a.sampleRate),dd=buf.getChannelData(0);for(var i=0;i<len;i++)dd[i]=(Math.random()*2-1)*Math.pow(1-i/len,3);
+    var src=a.createBufferSource();src.buffer=buf;var f=a.createBiquadFilter();f.type='lowpass';f.frequency.value=big?500:900;var g=a.createGain();g.gain.value=Math.min(.6,(big?.55:.35)*120/Math.max(60,d));src.connect(f).connect(g).connect(a.destination);src.start(a.currentTime+delay)}
+  function whistle(){var a=K.ac();if(!a)return;var o=a.createOscillator(),g=a.createGain();o.type='sine';o.frequency.setValueAtTime(700,a.currentTime);o.frequency.exponentialRampToValueAtTime(1800,a.currentTime+1.1);g.gain.setValueAtTime(.025,a.currentTime);g.gain.exponentialRampToValueAtTime(.0001,a.currentTime+1.2);o.connect(g).connect(a.destination);o.start();o.stop(a.currentTime+1.25)}
+  var launchSpots=[[30,20],[-10,40],[40,-5],[-30,10],[10,30]];
+  function launch(){var sp=launchSpots[Math.floor(Math.random()*launchSpots.length)],p=lw(V3(sp[0]+(Math.random()-.5)*8,GY+1,sp[1]+(Math.random()-.5)*8));
+    var m=new T.Mesh(G.ball,shellMat);m.scale.setScalar(.5);m.position.copy(p);scene.add(m);FWK.shells.push({m:m,vy:21+Math.random()*5,vx:(Math.random()-.5)*3,vz:(Math.random()-.5)*3,fuse:1.3+Math.random()*.5});if(Math.random()<.7)whistle()}
+  function burst(p){var kind=Math.random(),n=kind<.2?300:200,c1=PAL[Math.floor(Math.random()*PAL.length)],c2=PAL[Math.floor(Math.random()*PAL.length)],spd=10+Math.random()*5;
+    for(var i=0;i<n;i++){var k=fhead;fhead=(fhead+1)%FWK.max;
+      var u=Math.random()*2-1,th=Math.random()*TAU,r=Math.sqrt(1-u*u),v=spd*(kind<.35?1:(.75+Math.random()*.35));
+      if(kind>=.75){/* 고리 */u=0;r=1}
+      fvel[k*3]=r*Math.cos(th)*v;fvel[k*3+1]=u*v+2;fvel[k*3+2]=r*Math.sin(th)*v;fpos[k*3]=p.x;fpos[k*3+1]=p.y;fpos[k*3+2]=p.z;flife[k]=1.6+Math.random()*.8;
+      var c=i%2?c1:c2;fbase[k*3]=c[0];fbase[k*3+1]=c[1];fbase[k*3+2]=c[2]}
+    boom(p,n>200)}
+  function fireStep(dt){
+    var any=false;
+    for(var i=FWK.shells.length-1;i>=0;i--){var s=FWK.shells[i];s.fuse-=dt;s.vy-=9.8*dt*.5;s.m.position.x+=s.vx*dt;s.m.position.y+=s.vy*dt;s.m.position.z+=s.vz*dt;
+      if(Math.random()<.6){var k=fhead;fhead=(fhead+1)%FWK.max;fpos[k*3]=s.m.position.x;fpos[k*3+1]=s.m.position.y;fpos[k*3+2]=s.m.position.z;fvel[k*3]=fvel[k*3+2]=0;fvel[k*3+1]=-1;flife[k]=.5;fbase[k*3]=1;fbase[k*3+1]=.8;fbase[k*3+2]=.5}
+      if(s.fuse<=0){burst(s.m.position.clone());scene.remove(s.m);FWK.shells.splice(i,1)}}
+    for(var j=0;j<FWK.max;j++){if(flife[j]<=0)continue;any=true;flife[j]-=dt;var dr=Math.exp(-dt*1.6);fvel[j*3]*=dr;fvel[j*3+1]=fvel[j*3+1]*dr-3.2*dt;fvel[j*3+2]*=dr;
+      fpos[j*3]+=fvel[j*3]*dt;fpos[j*3+1]+=fvel[j*3+1]*dt;fpos[j*3+2]+=fvel[j*3+2]*dt;var b=Math.max(0,Math.min(1,flife[j]/1.2));var tw=flife[j]<.6?(Math.random()<.5?0:1):1;
+      fcol[j*3]=fbase[j*3]*b*tw;fcol[j*3+1]=fbase[j*3+1]*b*tw;fcol[j*3+2]=fbase[j*3+2]*b*tw;if(flife[j]<=0){fpos[j*3+1]=-999}}
+    fgeo.attributes.position.needsUpdate=true;fgeo.attributes.color.needsUpdate=true;fpts.visible=any||FWK.shells.length>0;
+  }
+  function setMode(m){if(typeof mode==='undefined'||typeof lighting!=='function')return;if(mode!==m){mode=m;lighting()}}
+  function startFireworks(manual){if(FWK.on)return;FWK.on=true;FWK.t=0;FWK.dur=manual?42:30;FWK.next=0;K.ac();
+    if(manual&&typeof mode!=='undefined'&&mode!==2){FWK.prevMode=mode;setMode(2);W.hint('🌙 밤이 되었어요!','')}else FWK.prevMode=null;
+    say('불꽃놀이를 시작해요! 하늘을 봐요','🎆 불꽃놀이를 시작해요! 하늘을 봐요');FWK.wow=0;
+    if(city.active&&!RIDE.on){city.pitch=-.22;var c=K.WV(15,25,0);city.orbit=Math.atan2(c.x-city.pos.x,c.z-city.pos.z)}}
+  function fireCtl(dt){if(!FWK.on)return;FWK.t+=dt;FWK.next-=dt;
+    if(FWK.t<FWK.dur&&FWK.next<=0){var fin=FWK.t>FWK.dur-6;FWK.next=fin?.15+Math.random()*.2:.45+Math.random()*.7;launch();if(fin&&Math.random()<.5)launch()}
+    if(!FWK.wow&&FWK.t>6){FWK.wow=1;W.jbSay&&jbSay('우와, 예쁘다!');W.hint('✨ 우와, 예쁘다!','')}
+    if(FWK.t>FWK.dur+3){FWK.on=false;say('불꽃놀이 끝! 다음에 또 봐요','🎆 불꽃놀이 끝! 다음에 또 봐요');if(FWK.prevMode!=null){setMode(FWK.prevMode);FWK.prevMode=null}}}
+
+  /* =====================================================================
+     5) 버튼
+     ===================================================================== */
+  function nearE(kind,r){var e=P.entry[kind],p=P.toW(e.a,e.b);return Math.hypot(city.pos.x-p.x,city.pos.z-p.z)<(r||4.5)}
+  function boardViking(){K.startRide('viking');VK.ride=true;VK.state='run';VK.t=0;VK.peak=0;say('바이킹에 탔어요! 꼭 잡아요','🏴‍☠️ 바이킹에 탔어요! 꼭 잡아요')}
+  function boardBumper(){K.startRide('bumper');RIDE.free=true;RIDE.hold=K.WV(0,-66,city.pos.y);BC.ride=true;BC.t=0;BC.in={dx:0,dz:0};var me=BC.cars[0];me.x=0;me.z=-BC.hb+1.6;me.vx=me.vz=0;me.yaw=0;city.orbit=K.yawL(0);
+    say('범퍼카에 탔어요! 왼쪽 화면을 밀어서 운전해요','🚗 범퍼카에 탔어요! 왼쪽 화면을 밀어서 운전해요')}
+  function plazaNear(){var l=P.toL(city.pos.x,city.pos.z);return Math.hypot(l.a,l.b+40)<15}
+  function act(){
+    if(RIDE.on)return null;
+    if(!(cityArea()==='busan'&&city.active&&!city.ride))return null;
+    if(nearE('viking',5))return {text:'🏴‍☠️ 바이킹 타기',run:function(){if(VK.state==='idle')boardViking();else{VK.want=true;say('바이킹이 멈추면 바로 태워 줄게요','🏴‍☠️ 바이킹이 멈추면 바로 태워 줄게요')}}};
+    if(nearE('bumper',5))return {text:'🚗 범퍼카 타기',run:boardBumper};
+    if(plazaNear()&&!(PD.on&&FWK.on))return {text:'🎉 퍼레이드·불꽃놀이!',run:function(){startParade();setTimeout(function(){startFireworks(true)},2500)}};
+    return null;
+  }
+  if(typeof juniorCityAction==='function'){var oj=juniorCityAction;juniorCityAction=function(){var a=null;try{a=act()}catch(e){console.warn(e)}return a||oj()}}
+  var oAct=W.jbAction;W.jbAction=function(){return act()||(oAct&&oAct())};
+  if(W.places){var at=W.places.findIndex(function(p){return p.id==='safari'});W.places.splice(at+1,0,{id:'plaza2',icon:'🎉',name:'정빈랜드 광장(퍼레이드·불꽃놀이)',area:'busan',at:function(){return K.WV(-6,-48,0)},yaw:K.yawL(0)})}
+
+  /* =====================================================================
+     6) 매 프레임
+     ===================================================================== */
+  var wasNight=false;
+  W.tickers.push(function(dt,t){
+    dt=Math.min(dt||.016,.05);t=t||performance.now()/1000;
+    var nearP=near();
+    fireCtl(dt);fireStep(dt);
+    if(!nearP&&!RIDE.on){if(PD.on)paradeStep(dt,t);return}
+    /* 바이킹 */
+    if(VK.state==='idle'){VK.amp*=Math.exp(-dt*.8);VK.demo-=dt;var e=P.entry.viking,p=P.toW(e.a,e.b);if(VK.demo<=0&&Math.hypot(city.pos.x-p.x,city.pos.z-p.z)>18){VK.state='run';VK.t=0;VK.demoRun=true}}
+    else{VK.t+=dt;var T1=14,T2=30,T3=40;VK.amp=VK.t<T1?VK.t/T1*1.15:VK.t<T2?1.15:Math.max(0,1.15*(1-(VK.t-T2)/(T3-T2)));
+      if(VK.t>T3+1.5){VK.state='idle';VK.demo=20;VK.amp=0;if(VK.want&&!VK.ride){VK.want=false;var e2=P.entry.viking,p2=P.toW(e2.a,e2.b);if(Math.hypot(city.pos.x-p2.x,city.pos.z-p2.z)<12&&!RIDE.on)setTimeout(boardViking,300)}if(VK.ride){VK.ride=false;say('바이킹 끝! 어지러워요','🏴‍☠️ 바이킹 끝! 어지러워요');setTimeout(K.endRide,600)}}}
+    VK.ang=VK.amp*Math.sin(VK.t*TAU/6.2);swing.rotation.z=VK.ang;
+    if(VK.ride){var nowPeak=Math.abs(VK.ang)>1.0;if(nowPeak&&!VK.peak){VK.peak=1;if(!VK.yelled){VK.yelled=1;say('으아아! 하늘로 올라가요!','😱 으아아! 하늘로 올라가요!')}}if(!nowPeak)VK.peak=0}else VK.yelled=0;
+    /* 범퍼카 */
+    if(BC.ride&&RIDE.hold){C0.x=RIDE.hold.x;C0.z=RIDE.hold.z;BC.in={dx:city.pos.x-C0.x,dz:city.pos.z-C0.z};city.pos.x=C0.x;city.pos.z=C0.z;BC.t+=dt;
+      if(BC.t>60){BC.ride=false;RIDE.free=false;say('범퍼카 끝! 재미있었어요?','🚗 범퍼카 끝! 재미있었어요?');setTimeout(K.endRide,500)}}
+    bumperStep(dt);
+    /* 퍼레이드 */
+    paradeStep(dt,t);
+    /* 밤에는 저절로 퍼레이드·불꽃놀이 */
+    var night=typeof mode!=='undefined'&&mode===2,inP=city.active&&cityArea()==='busan'&&P.inPark(city.pos.x,city.pos.z,0);
+    if(night&&inP){if(!PD.on&&t-PD.last>150){startParade()}if(!FWK.on&&t-FWK.autoAt>75&&!wasNight){FWK.autoAt=t;startFireworks(false)}}
+    wasNight=night&&inP;
+  });
+
+  /* =====================================================================
+     7) 카메라
+     ===================================================================== */
+  var oR=r.render.bind(r),eye=V3(),look=V3(),q=new T.Quaternion();
+  function sit(a,v){if(a.userData.legs)a.userData.legs.forEach(function(l){l.rotation.x=v==null?-1.45:v})}
+  r.render=function(s,c){
+    if(s!==scene||!RIDE.on||(RIDE.kind!=='viking'&&RIDE.kind!=='bumper'))return oR(s,c);
+    var a=cityAvatars&&cityAvatars[city.style],mini=scene.getObjectByName('mini-me-companion');if(mini)mini.visible=false;
+    var m=RIDE.mode,up=false;
+    if(RIDE.kind==='viking'){
+      swing.updateMatrixWorld(true);var seat=V3(-5,-VK.L+1.05,.9).applyMatrix4(swing.matrixWorld),wq=swing.getWorldQuaternion(q);
+      var fwd=V3(1,0,0).applyQuaternion(wq),upv=V3(0,1,0).applyQuaternion(wq);
+      if(a){a.visible=m!==0;a.position.copy(seat).addScaledVector(upv,-.55);a.quaternion.copy(wq).multiply(new T.Quaternion().setFromEuler(new T.Euler(0,PI/2,0)));sit(a)}
+      if(m===0){eye.copy(seat).addScaledVector(upv,.9);look.copy(eye).addScaledVector(fwd,8).addScaledVector(upv,-1.2);c.up.copy(upv);up=true}
+      else if(m===1){eye.copy(lw(V3(VK.a,GY+4,VK.b-22)));look.copy(lw(V3(VK.a,GY+5,VK.b)))}
+      else{eye.copy(lw(V3(VK.a+16,GY+2.5,VK.b-10)));look.copy(seat)}
+    }else{
+      var me=BC.cars[0];me.g.updateMatrixWorld();var cp=me.g.getWorldPosition(V3()),cq=me.g.getWorldQuaternion(q),f=V3(0,0,1).applyQuaternion(cq);
+      if(a){a.visible=m!==2;a.position.copy(cp).add(V3(0,.25,0)).addScaledVector(f,-.15);a.quaternion.copy(cq);sit(a)}
+      if(m===0){var yb=Math.atan2(f.x,f.z);RIDE.cy=RIDE.cy==null?yb:RIDE.cy;var df=yb-RIDE.cy;while(df>PI)df-=TAU;while(df<-PI)df+=TAU;RIDE.cy+=df*.06;
+        eye.set(cp.x-Math.sin(RIDE.cy)*6.5,cp.y+4,cp.z-Math.cos(RIDE.cy)*6.5);look.copy(cp).add(V3(0,1,0))}
+      else if(m===1){eye.copy(lw(V3(BC.a-BC.ha-3.5,GY+3.6,BC.b-BC.hb-3)));look.copy(lw(V3(BC.a+2,GY+.5,BC.b+1)))}
+      else{eye.copy(cp).add(V3(0,1.75,0)).addScaledVector(f,-.1);look.copy(eye).addScaledVector(f,6).add(V3(0,-.9,0))}
+    }
+    c.position.copy(eye);c.lookAt(look);c.updateMatrixWorld();
+    var out=oR(s,c);if(up)c.up.set(0,1,0);return out;
+  };
+  W.park2={VK:VK,BC:BC,PD:PD,FWK:FWK,startParade:startParade,startFireworks:startFireworks};
+  W.ready7n=true;
+}catch(e){console.warn('확장 7-14 정빈랜드 2차',e)}
 })();
 </script>
 
@@ -13564,7 +13846,7 @@ try{
 })();
 </script>
 <script>/* 안내 목소리: Soniox 릴스 여성 (속도 1.12, +1.5반음) — voice/make_layer.py 로 만듦 */
-window.jbVoiceClips={"해안경비대윤이랑함께출발정빈철도에온걸환영해요":"voice/v001.mp3", "해안경비대윤이랑함께가요":"voice/v002.mp3", "사막검객루랑함께출발정빈철도에온걸환영해요":"voice/v003.mp3", "사막검객루랑함께가요":"voice/v004.mp3", "도토리수달토리랑함께출발정빈철도에온걸환영해요":"voice/v005.mp3", "도토리수달토리랑함께가요":"voice/v006.mp3", "연무여우모루랑함께출발정빈철도에온걸환영해요":"voice/v007.mp3", "연무여우모루랑함께가요":"voice/v008.mp3", "탄지로랑함께출발정빈철도에온걸환영해요":"voice/v009.mp3", "탄지로랑함께가요":"voice/v010.mp3", "치이카와랑함께출발정빈철도에온걸환영해요":"voice/v011.mp3", "치이카와랑함께가요":"voice/v012.mp3", "하치와레랑함께출발정빈철도에온걸환영해요":"voice/v013.mp3", "하치와레랑함께가요":"voice/v014.mp3", "정빈이랑함께출발정빈철도에온걸환영해요":"voice/v015.mp3", "정빈이랑함께가요":"voice/v016.mp3", "정인형이랑함께출발정빈철도에온걸환영해요":"voice/v017.mp3", "정인형이랑함께가요":"voice/v018.mp3", "아빠랑함께출발정빈철도에온걸환영해요":"voice/v019.mp3", "아빠랑함께가요":"voice/v020.mp3", "엄마랑함께출발정빈철도에온걸환영해요":"voice/v021.mp3", "엄마랑함께가요":"voice/v022.mp3", "예빈이랑함께출발정빈철도에온걸환영해요":"voice/v023.mp3", "예빈이랑함께가요":"voice/v024.mp3", "무궁화호출발":"voice/v025.mp3", "KTX청룡출발":"voice/v026.mp3", "SRT출발":"voice/v027.mp3", "ITX새마을출발":"voice/v028.mp3", "지하철2호선출발":"voice/v029.mp3", "화물열차출발":"voice/v030.mp3", "모노레일3호선출발":"voice/v031.mp3", "통일호출발":"voice/v032.mp3", "새마을호출발":"voice/v033.mp3", "해랑관광열차출발":"voice/v034.mp3", "따라가기":"voice/v035.mp3", "운전석":"voice/v036.mp3", "기차안":"voice/v037.mp3", "기차역":"voice/v038.mp3", "하늘에서":"voice/v039.mp3", "서울역에도착했어요":"voice/v040.mp3", "대전역에도착했어요":"voice/v041.mp3", "동대구역에도착했어요":"voice/v042.mp3", "부산역에도착했어요":"voice/v043.mp3", "명덕역에도착했어요":"voice/v044.mp3", "해안역에도착했어요":"voice/v045.mp3", "정원역에도착했어요":"voice/v046.mp3", "전망공원역에도착했어요":"voice/v047.mp3", "해안환승역에도착했어요":"voice/v048.mp3", "물류단지역에도착했어요":"voice/v049.mp3", "동대구역에내렸어요":"voice/v050.mp3", "명덕역에내렸어요":"voice/v051.mp3", "부산역에내렸어요":"voice/v052.mp3", "기차를먼저골라요":"voice/v053.mp3", "멈춰요":"voice/v054.mp3", "천천히가요":"voice/v055.mp3", "빨리달려요":"voice/v056.mp3", "선로가꽉찼어요잠깐뒤에다시눌러요":"voice/v057.mp3", "일어났어요":"voice/v058.mp3", "자리에앉았어요창밖을봐요":"voice/v059.mp3", "기차역이꽉찼어요조금뒤에다시눌러요":"voice/v060.mp3", "기차에탔어요출발합니다":"voice/v061.mp3", "기차가오고있어요잠깐만요":"voice/v062.mp3", "꼬마기관사모드":"voice/v063.mp3", "처음자리로왔어요":"voice/v064.mp3", "낮이에요":"voice/v065.mp3", "노을이져요":"voice/v066.mp3", "밤이에요":"voice/v067.mp3", "소리를켰어요":"voice/v068.mp3", "정빈철도에온걸환영해요":"voice/v069.mp3", "자동운전끔직접운전해요":"voice/v070.mp3", "앗땅이에요방향을바꿔요":"voice/v071.mp3", "도착했어요내릴수있어요":"voice/v072.mp3", "출항합니다":"voice/v073.mp3", "정빈섬으로출발바다친구들을찾아봐요":"voice/v074.mp3", "부산항구로돌아가요":"voice/v075.mp3", "자동비행끔직접조종해요":"voice/v076.mp3", "이륙하늘로올라가요":"voice/v077.mp3", "활주로끝이에요더빨리달려서이륙해요":"voice/v078.mp3", "착륙했어요":"voice/v079.mp3", "도착했어요비행기에서내릴수있어요":"voice/v080.mp3", "정빈섬으로날아가요창밖을봐요":"voice/v081.mp3", "부산으로돌아가요":"voice/v082.mp3", "비행기에탔어요앞으로밀면활주로를달려요":"voice/v083.mp3", "크루즈선장님이됐어요앞으로밀면출발해요":"voice/v084.mp3", "요트에탔어요앞으로밀면출발해요":"voice/v085.mp3", "내렸어요":"voice/v086.mp3", "자동운전끔":"voice/v087.mp3", "삑타는곳으로가요":"voice/v088.mp3", "삑안녕히가세요":"voice/v089.mp3", "열차가들어오고있습니다안전선뒤로한걸음물러서주세요":"voice/v090.mp3", "문이열립니다열차와승강장사이가넓으니조심하세요":"voice/v091.mp3", "이번역은해안역입니다내리실문은오른쪽입니다":"voice/v092.mp3", "이번역은정원역입니다내리실문은오른쪽입니다":"voice/v093.mp3", "우와고래가점프했어요":"voice/v094.mp3", "상어지느러미가보여요":"voice/v095.mp3", "돌고래친구들이놀고있어요":"voice/v096.mp3", "정빈섬에왔어요모래성을찾아봐요":"voice/v097.mp3", "정빈섬에왔어요곤충박물관이랑잠수함이있어요":"voice/v098.mp3", "창녕우포곤충나라에왔어요곤충친구들을찾아봐요":"voice/v099.mp3", "벚꽃아래에곤충친구들이살아요":"voice/v100.mp3", "멸종위기곤충관이에요우리가지켜야할곤충들이에요":"voice/v101.mp3", "나비가날아다니는온실이에요":"voice/v102.mp3", "잠수함에탔어요넓은바다에서아래버튼을누르면바닷속으로들어가요":"voice/v103.mp3", "잠수바닷속으로내려가요":"voice/v104.mp3", "물위로떠올라요":"voice/v105.mp3", "여기는얕아서잠수할수없어요넓은바다로나가요":"voice/v106.mp3", "위에배가있어서못올라가요":"voice/v107.mp3", "바닷속이에요물고기친구들을찾아봐요":"voice/v108.mp3", "바다거북이헤엄쳐요":"voice/v109.mp3", "해파리가둥실둥실떠다녀요":"voice/v110.mp3", "보물상자를찾았어요":"voice/v111.mp3", "가라앉은배를찾았어요":"voice/v112.mp3", "비행기안이에요빈자리에가서앉아요":"voice/v113.mp3", "안전벨트를매주세요곧출발해요":"voice/v114.mp3", "이륙합니다창밖을봐요":"voice/v115.mp3", "곧착륙해요안전벨트를매주세요":"voice/v116.mp3", "도착했어요일어나서앞문으로내려요":"voice/v117.mp3", "비행기에서내렸어요":"voice/v118.mp3", "처음자리에왔어요":"voice/v119.mp3", "부산역광장에왔어요":"voice/v120.mp3", "서울역앞에왔어요":"voice/v121.mp3", "대전역앞에왔어요":"voice/v122.mp3", "동대구역앞에왔어요":"voice/v123.mp3", "정빈쇼핑몰에왔어요":"voice/v124.mp3", "부산공항에왔어요":"voice/v125.mp3", "부산항크루즈에왔어요":"voice/v126.mp3", "부산마리나요트에왔어요":"voice/v127.mp3", "정빈섬에왔어요":"voice/v128.mp3", "곤충박물관에왔어요":"voice/v129.mp3", "잠수함타는곳에왔어요":"voice/v130.mp3", "정빈섬공항에왔어요":"voice/v131.mp3", "해안환승역에왔어요":"voice/v132.mp3", "물류단지역에왔어요":"voice/v133.mp3", "전망공원에왔어요":"voice/v134.mp3", "동대구역1호선에왔어요":"voice/v135.mp3", "해안역지하철에왔어요":"voice/v136.mp3", "정원역지하철에왔어요":"voice/v137.mp3", "명덕역하늘열차에왔어요":"voice/v138.mp3", "로켓에탔어요발사준비":"voice/v139.mp3", "카운트다운시작":"voice/v140.mp3", "십":"voice/v141.mp3", "구":"voice/v142.mp3", "팔":"voice/v143.mp3", "칠":"voice/v144.mp3", "육":"voice/v145.mp3", "오":"voice/v146.mp3", "사":"voice/v147.mp3", "삼":"voice/v148.mp3", "이":"voice/v149.mp3", "일":"voice/v150.mp3", "점화":"voice/v151.mp3", "발사":"voice/v152.mp3", "부스터분리":"voice/v153.mp3", "1단분리":"voice/v154.mp3", "우주에도착했어요지구가보여요":"voice/v155.mp3", "화성으로출발":"voice/v156.mp3", "곧화성에착륙해요":"voice/v157.mp3", "화성에도착했어요":"voice/v158.mp3", "지구로돌아가요":"voice/v159.mp3", "지구로출발셋둘하나발사":"voice/v160.mp3", "정빈섬에도착했어요":"voice/v161.mp3", "정빈우주센터에왔어요":"voice/v162.mp3", "화성기지에들어왔어요":"voice/v163.mp3", "온실이에요화성에서채소를키워요":"voice/v164.mp3", "화성기지에왔어요":"voice/v165.mp3", "탐사차를탔어요화성을달려봐요":"voice/v166.mp3", "탐사차에서내렸어요":"voice/v167.mp3", "정빈랜드에왔어요롤러코스터랑사파리가있어요":"voice/v168.mp3", "롤러코스터에탔어요안전바를꼭잡아요":"voice/v169.mp3", "출발올라가요":"voice/v170.mp3", "와아아아":"voice/v171.mp3", "정말빨라요":"voice/v172.mp3", "도착재미있었어요":"voice/v173.mp3", "열차가돌아오고있어요조금만기다려요":"voice/v174.mp3", "대관람차에탔어요천천히올라가요":"voice/v175.mp3", "와꼭대기예요바다가다보여요":"voice/v176.mp3", "대관람차끝내려요":"voice/v177.mp3", "회전목마에탔어요신나는음악이나와요":"voice/v178.mp3", "회전목마끝또타요":"voice/v179.mp3", "사파리버스출발동물친구들을만나러가요":"voice/v180.mp3", "사자예요어흥":"voice/v181.mp3", "얼룩말이에요흰색검은색줄무늬예요":"voice/v182.mp3", "기린이에요목이정말길어요":"voice/v183.mp3", "코끼리예요코가정말길어요":"voice/v184.mp3", "곰이인사해요안녕":"voice/v185.mp3", "호랑이예요줄무늬가멋져요":"voice/v186.mp3", "사파리끝동물친구들안녕":"voice/v187.mp3"};
+window.jbVoiceClips={"해안경비대윤이랑함께출발정빈철도에온걸환영해요":"voice/v001.mp3", "해안경비대윤이랑함께가요":"voice/v002.mp3", "사막검객루랑함께출발정빈철도에온걸환영해요":"voice/v003.mp3", "사막검객루랑함께가요":"voice/v004.mp3", "도토리수달토리랑함께출발정빈철도에온걸환영해요":"voice/v005.mp3", "도토리수달토리랑함께가요":"voice/v006.mp3", "연무여우모루랑함께출발정빈철도에온걸환영해요":"voice/v007.mp3", "연무여우모루랑함께가요":"voice/v008.mp3", "탄지로랑함께출발정빈철도에온걸환영해요":"voice/v009.mp3", "탄지로랑함께가요":"voice/v010.mp3", "치이카와랑함께출발정빈철도에온걸환영해요":"voice/v011.mp3", "치이카와랑함께가요":"voice/v012.mp3", "하치와레랑함께출발정빈철도에온걸환영해요":"voice/v013.mp3", "하치와레랑함께가요":"voice/v014.mp3", "정빈이랑함께출발정빈철도에온걸환영해요":"voice/v015.mp3", "정빈이랑함께가요":"voice/v016.mp3", "정인형이랑함께출발정빈철도에온걸환영해요":"voice/v017.mp3", "정인형이랑함께가요":"voice/v018.mp3", "아빠랑함께출발정빈철도에온걸환영해요":"voice/v019.mp3", "아빠랑함께가요":"voice/v020.mp3", "엄마랑함께출발정빈철도에온걸환영해요":"voice/v021.mp3", "엄마랑함께가요":"voice/v022.mp3", "예빈이랑함께출발정빈철도에온걸환영해요":"voice/v023.mp3", "예빈이랑함께가요":"voice/v024.mp3", "무궁화호출발":"voice/v025.mp3", "KTX청룡출발":"voice/v026.mp3", "SRT출발":"voice/v027.mp3", "ITX새마을출발":"voice/v028.mp3", "지하철2호선출발":"voice/v029.mp3", "화물열차출발":"voice/v030.mp3", "모노레일3호선출발":"voice/v031.mp3", "통일호출발":"voice/v032.mp3", "새마을호출발":"voice/v033.mp3", "해랑관광열차출발":"voice/v034.mp3", "따라가기":"voice/v035.mp3", "운전석":"voice/v036.mp3", "기차안":"voice/v037.mp3", "기차역":"voice/v038.mp3", "하늘에서":"voice/v039.mp3", "서울역에도착했어요":"voice/v040.mp3", "대전역에도착했어요":"voice/v041.mp3", "동대구역에도착했어요":"voice/v042.mp3", "부산역에도착했어요":"voice/v043.mp3", "명덕역에도착했어요":"voice/v044.mp3", "해안역에도착했어요":"voice/v045.mp3", "정원역에도착했어요":"voice/v046.mp3", "전망공원역에도착했어요":"voice/v047.mp3", "해안환승역에도착했어요":"voice/v048.mp3", "물류단지역에도착했어요":"voice/v049.mp3", "동대구역에내렸어요":"voice/v050.mp3", "명덕역에내렸어요":"voice/v051.mp3", "부산역에내렸어요":"voice/v052.mp3", "기차를먼저골라요":"voice/v053.mp3", "멈춰요":"voice/v054.mp3", "천천히가요":"voice/v055.mp3", "빨리달려요":"voice/v056.mp3", "선로가꽉찼어요잠깐뒤에다시눌러요":"voice/v057.mp3", "일어났어요":"voice/v058.mp3", "자리에앉았어요창밖을봐요":"voice/v059.mp3", "기차역이꽉찼어요조금뒤에다시눌러요":"voice/v060.mp3", "기차에탔어요출발합니다":"voice/v061.mp3", "기차가오고있어요잠깐만요":"voice/v062.mp3", "꼬마기관사모드":"voice/v063.mp3", "처음자리로왔어요":"voice/v064.mp3", "낮이에요":"voice/v065.mp3", "노을이져요":"voice/v066.mp3", "밤이에요":"voice/v067.mp3", "소리를켰어요":"voice/v068.mp3", "정빈철도에온걸환영해요":"voice/v069.mp3", "자동운전끔직접운전해요":"voice/v070.mp3", "앗땅이에요방향을바꿔요":"voice/v071.mp3", "도착했어요내릴수있어요":"voice/v072.mp3", "출항합니다":"voice/v073.mp3", "정빈섬으로출발바다친구들을찾아봐요":"voice/v074.mp3", "부산항구로돌아가요":"voice/v075.mp3", "자동비행끔직접조종해요":"voice/v076.mp3", "이륙하늘로올라가요":"voice/v077.mp3", "활주로끝이에요더빨리달려서이륙해요":"voice/v078.mp3", "착륙했어요":"voice/v079.mp3", "도착했어요비행기에서내릴수있어요":"voice/v080.mp3", "정빈섬으로날아가요창밖을봐요":"voice/v081.mp3", "부산으로돌아가요":"voice/v082.mp3", "비행기에탔어요앞으로밀면활주로를달려요":"voice/v083.mp3", "크루즈선장님이됐어요앞으로밀면출발해요":"voice/v084.mp3", "요트에탔어요앞으로밀면출발해요":"voice/v085.mp3", "내렸어요":"voice/v086.mp3", "자동운전끔":"voice/v087.mp3", "삑타는곳으로가요":"voice/v088.mp3", "삑안녕히가세요":"voice/v089.mp3", "열차가들어오고있습니다안전선뒤로한걸음물러서주세요":"voice/v090.mp3", "문이열립니다열차와승강장사이가넓으니조심하세요":"voice/v091.mp3", "이번역은해안역입니다내리실문은오른쪽입니다":"voice/v092.mp3", "이번역은정원역입니다내리실문은오른쪽입니다":"voice/v093.mp3", "우와고래가점프했어요":"voice/v094.mp3", "상어지느러미가보여요":"voice/v095.mp3", "돌고래친구들이놀고있어요":"voice/v096.mp3", "정빈섬에왔어요모래성을찾아봐요":"voice/v097.mp3", "정빈섬에왔어요곤충박물관이랑잠수함이있어요":"voice/v098.mp3", "창녕우포곤충나라에왔어요곤충친구들을찾아봐요":"voice/v099.mp3", "벚꽃아래에곤충친구들이살아요":"voice/v100.mp3", "멸종위기곤충관이에요우리가지켜야할곤충들이에요":"voice/v101.mp3", "나비가날아다니는온실이에요":"voice/v102.mp3", "잠수함에탔어요넓은바다에서아래버튼을누르면바닷속으로들어가요":"voice/v103.mp3", "잠수바닷속으로내려가요":"voice/v104.mp3", "물위로떠올라요":"voice/v105.mp3", "여기는얕아서잠수할수없어요넓은바다로나가요":"voice/v106.mp3", "위에배가있어서못올라가요":"voice/v107.mp3", "바닷속이에요물고기친구들을찾아봐요":"voice/v108.mp3", "바다거북이헤엄쳐요":"voice/v109.mp3", "해파리가둥실둥실떠다녀요":"voice/v110.mp3", "보물상자를찾았어요":"voice/v111.mp3", "가라앉은배를찾았어요":"voice/v112.mp3", "비행기안이에요빈자리에가서앉아요":"voice/v113.mp3", "안전벨트를매주세요곧출발해요":"voice/v114.mp3", "이륙합니다창밖을봐요":"voice/v115.mp3", "곧착륙해요안전벨트를매주세요":"voice/v116.mp3", "도착했어요일어나서앞문으로내려요":"voice/v117.mp3", "비행기에서내렸어요":"voice/v118.mp3", "처음자리에왔어요":"voice/v119.mp3", "부산역광장에왔어요":"voice/v120.mp3", "서울역앞에왔어요":"voice/v121.mp3", "대전역앞에왔어요":"voice/v122.mp3", "동대구역앞에왔어요":"voice/v123.mp3", "정빈쇼핑몰에왔어요":"voice/v124.mp3", "부산공항에왔어요":"voice/v125.mp3", "부산항크루즈에왔어요":"voice/v126.mp3", "부산마리나요트에왔어요":"voice/v127.mp3", "정빈섬에왔어요":"voice/v128.mp3", "곤충박물관에왔어요":"voice/v129.mp3", "잠수함타는곳에왔어요":"voice/v130.mp3", "정빈섬공항에왔어요":"voice/v131.mp3", "해안환승역에왔어요":"voice/v132.mp3", "물류단지역에왔어요":"voice/v133.mp3", "전망공원에왔어요":"voice/v134.mp3", "동대구역1호선에왔어요":"voice/v135.mp3", "해안역지하철에왔어요":"voice/v136.mp3", "정원역지하철에왔어요":"voice/v137.mp3", "명덕역하늘열차에왔어요":"voice/v138.mp3", "로켓에탔어요발사준비":"voice/v139.mp3", "카운트다운시작":"voice/v140.mp3", "십":"voice/v141.mp3", "구":"voice/v142.mp3", "팔":"voice/v143.mp3", "칠":"voice/v144.mp3", "육":"voice/v145.mp3", "오":"voice/v146.mp3", "사":"voice/v147.mp3", "삼":"voice/v148.mp3", "이":"voice/v149.mp3", "일":"voice/v150.mp3", "점화":"voice/v151.mp3", "발사":"voice/v152.mp3", "부스터분리":"voice/v153.mp3", "1단분리":"voice/v154.mp3", "우주에도착했어요지구가보여요":"voice/v155.mp3", "화성으로출발":"voice/v156.mp3", "곧화성에착륙해요":"voice/v157.mp3", "화성에도착했어요":"voice/v158.mp3", "지구로돌아가요":"voice/v159.mp3", "지구로출발셋둘하나발사":"voice/v160.mp3", "정빈섬에도착했어요":"voice/v161.mp3", "정빈우주센터에왔어요":"voice/v162.mp3", "화성기지에들어왔어요":"voice/v163.mp3", "온실이에요화성에서채소를키워요":"voice/v164.mp3", "화성기지에왔어요":"voice/v165.mp3", "탐사차를탔어요화성을달려봐요":"voice/v166.mp3", "탐사차에서내렸어요":"voice/v167.mp3", "정빈랜드에왔어요롤러코스터랑사파리가있어요":"voice/v168.mp3", "롤러코스터에탔어요안전바를꼭잡아요":"voice/v169.mp3", "출발올라가요":"voice/v170.mp3", "와아아아":"voice/v171.mp3", "정말빨라요":"voice/v172.mp3", "도착재미있었어요":"voice/v173.mp3", "열차가돌아오고있어요조금만기다려요":"voice/v174.mp3", "대관람차에탔어요천천히올라가요":"voice/v175.mp3", "와꼭대기예요바다가다보여요":"voice/v176.mp3", "대관람차끝내려요":"voice/v177.mp3", "회전목마에탔어요신나는음악이나와요":"voice/v178.mp3", "회전목마끝또타요":"voice/v179.mp3", "사파리버스출발동물친구들을만나러가요":"voice/v180.mp3", "사자예요어흥":"voice/v181.mp3", "얼룩말이에요흰색검은색줄무늬예요":"voice/v182.mp3", "기린이에요목이정말길어요":"voice/v183.mp3", "코끼리예요코가정말길어요":"voice/v184.mp3", "곰이인사해요안녕":"voice/v185.mp3", "호랑이예요줄무늬가멋져요":"voice/v186.mp3", "사파리끝동물친구들안녕":"voice/v187.mp3", "바이킹에탔어요꼭잡아요":"voice/v188.mp3", "으아아하늘로올라가요":"voice/v189.mp3", "바이킹끝어지러워요":"voice/v190.mp3", "바이킹이멈추면바로태워줄게요":"voice/v191.mp3", "범퍼카에탔어요왼쪽화면을밀어서운전해요":"voice/v192.mp3", "쿵부딪혔어요":"voice/v193.mp3", "범퍼카끝재미있었어요":"voice/v194.mp3", "퍼레이드가시작돼요광장으로와요":"voice/v195.mp3", "불꽃놀이를시작해요하늘을봐요":"voice/v196.mp3", "우와예쁘다":"voice/v197.mp3", "불꽃놀이끝다음에또봐요":"voice/v198.mp3", "퍼레이드끝안녕":"voice/v199.mp3"};
 </script>
 <style id="kidUiStyle">
 /* ===== 꼬마 기관사 모드: 여섯 살도 혼자 누르는 큰 그림 버튼 화면 ===== */
