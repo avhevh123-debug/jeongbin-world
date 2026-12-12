@@ -12389,7 +12389,7 @@ try{
       return;
     }
     if(ph==='marslift'){
-      var av2=avatar();if(av2&&av2.parent!==scene)scene.add(av2);
+      var av2=avatar();if(av2&&av2.parent!==scene)scene.add(av2);if(marsAv&&marsAv.parent===mscene)scene.add(marsAv);
       R.vel+=(3+t*1.4)*dt;R.alt+=R.vel*dt;mRocket.position.set(0,.2+R.alt,0);flameTick(mFlame,t>2.5?1:Math.max(0,(t-1.5)),t);
       mlegs.forEach(function(l){l.rotation.z=Math.max(0,.35-t*.2)});
       if(t>2&&R.alt<20){var n2=Math.round(dt*70);for(var j=0;j<n2;j++){var b2=Math.random()*PI*2;mdust.emit(V3(Math.cos(b2)*2,.6,Math.sin(b2)*2),V3(Math.cos(b2)*24,2+Math.random()*3,Math.sin(b2)*24),3.5,2,11,.6,[.85,.55,.4],.7,.3)}}
@@ -12442,6 +12442,7 @@ try{
     }
     if(ph==='marsland'||ph==='mars'||ph==='marslift'){
       aspect(mcam);
+      if(a&&a.parent!==mscene&&ph!=='marslift'){if(marsAv&&marsAv!==a&&marsAv.parent===mscene){scene.add(marsAv)}mscene.add(a);marsAv=a}
       if(ph==='mars'&&a){
         a.visible=true;var ay=mh(R.mp.x,R.mp.z);a.position.set(R.mp.x,ay,R.mp.z);
         if(W.marsCam&&W.marsCam(mcam,look,a)){msun.position.set(look.x+60,90,look.z-40);msun.target.position.set(look.x,0,look.z)}else{
@@ -13318,7 +13319,7 @@ try{
   function avatar(){return cityAvatars&&cityAvatars[city.style]}
   function startRide(kind){
     var e=ENTRY[kind],p=toW(e.a,e.b);RIDE.on=true;RIDE.kind=kind;RIDE.mode=0;RIDE.t=0;RIDE.hold=V3(p.x,city.pos.y,p.z);
-    if(typeof clearCityInput==='function')clearCityInput();document.body.classList.add('jb-ride');ac();
+    if(typeof clearCityInput==='function')clearCityInput();document.body.classList.add('jb-ride');ac();W.park_mkExit&&W.park_mkExit();
   }
   function endRide(){
     var kind=RIDE.kind,e=ENTRY[kind];RIDE.on=false;RIDE.kind='';RIDE.free=false;document.body.classList.remove('jb-ride');
@@ -13462,7 +13463,16 @@ try{
     if(banked)c.up.copy(UP);
     return out;
   };
-  W.park.kit={startRide:startRide,endRide:endRide,say:say,ac:ac,mergeKids:mergeKids,M:M,G:G,add:add,tex:tex,label:label,signPlane:signPlane,block:block,blockCircle:blockCircle,quad:quad,glow:glow,beam:beam,GY:GY,park:park,live:live,RIDE:RIDE,WV:WV,yawL:yawL,STATUS:STATUS,PR:PR};
+  /* 언제든 내리기 */
+  var leaveHooks=[];
+  function leaveRide(){if(!RIDE.on)return;CO.ride=false;CO.want=false;BU.ride=false;FR.on=false;CR.on=false;RIDE.waiting=false;leaveHooks.forEach(function(f){try{f()}catch(e){}});endRide();say('내렸어요','🚶 내렸어요')}
+  (function(){var st=document.createElement('style');st.textContent='#kidRideExit{display:none}body.jb-ride #kidRideExit{display:flex}body.jb-ride #kidJump,body.jb-ride #kidBoard,body.jb-ride #kidHome,body.jb-ride #kidFriend{display:none!important}';document.head.appendChild(st);
+    st.textContent+='body.jb-ride #kidMap{display:none!important}';
+    function mk(){if(document.getElementById('kidRideExit'))return;var act=document.getElementById('kidAct');if(!act)return;var bt=document.createElement('button');bt.id='kidRideExit';bt.type='button';bt.className='kidBtn';bt.innerHTML='<b aria-hidden="true">🚶</b><span>내리기</span>';bt.addEventListener('click',function(e){e.stopPropagation();leaveRide()});act.parentNode.insertBefore(bt,act.nextSibling)}
+    W.park_mkExit=mk;setTimeout(mk,0);window.addEventListener('load',mk)})();
+  if(W.goPlace){var oGo=W.goPlace;W.goPlace=function(){if(RIDE.on)leaveRide();return oGo.apply(this,arguments)}}
+  W.park.leaveRide=leaveRide;
+  W.park.kit={leaveHooks:leaveHooks,startRide:startRide,endRide:endRide,say:say,ac:ac,mergeKids:mergeKids,M:M,G:G,add:add,tex:tex,label:label,signPlane:signPlane,block:block,blockCircle:blockCircle,quad:quad,glow:glow,beam:beam,GY:GY,park:park,live:live,RIDE:RIDE,WV:WV,yawL:yawL,STATUS:STATUS,PR:PR};
   W.ready7m=true;
 }catch(e){console.warn('확장 7-13 정빈랜드',e)}
 })();
@@ -13479,6 +13489,7 @@ try{
   var FONT='"Apple SD Gothic Neo","Noto Sans KR",sans-serif';
   function lw(v){park.updateMatrixWorld();return v.applyMatrix4(park.matrixWorld)}
   var say=K.say;
+  K.leaveHooks.push(function(){VK.ride=false;VK.want=false;BC.ride=false});
   K.STATUS.viking=['🏴‍☠️','바이킹 타는 중'];K.STATUS.bumper=['🚗','범퍼카 타는 중'];
 
   /* =====================================================================
@@ -13704,7 +13715,7 @@ try{
     if(VK.ride){var nowPeak=Math.abs(VK.ang)>1.0;if(nowPeak&&!VK.peak){VK.peak=1;if(!VK.yelled){VK.yelled=1;say('으아아! 하늘로 올라가요!','😱 으아아! 하늘로 올라가요!')}}if(!nowPeak)VK.peak=0}else VK.yelled=0;
     /* 범퍼카 */
     if(BC.ride&&RIDE.hold){C0.x=RIDE.hold.x;C0.z=RIDE.hold.z;BC.in={dx:city.pos.x-C0.x,dz:city.pos.z-C0.z};city.pos.x=C0.x;city.pos.z=C0.z;BC.t+=dt;
-      if(BC.t>60){BC.ride=false;RIDE.free=false;say('범퍼카 끝! 재미있었어요?','🚗 범퍼카 끝! 재미있었어요?');setTimeout(K.endRide,500)}}
+      if(BC.t>45){BC.ride=false;RIDE.free=false;say('범퍼카 끝! 재미있었어요?','🚗 범퍼카 끝! 재미있었어요?');setTimeout(K.endRide,500)}}
     bumperStep(dt);
     /* 퍼레이드 */
     paradeStep(dt,t);
