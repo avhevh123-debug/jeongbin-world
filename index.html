@@ -13935,58 +13935,143 @@ try{
      1) 히어로 5명 (정빈월드에서 새로 만든 히어로)
      ===================================================================== */
   var HEROES=[
-    {id:'steel',icon:'🤖',name:'강철 슈트',power:'빔 쏘기',col:'#8fa3b8'},
-    {id:'shield',icon:'🛡️',name:'별방패 대장',power:'방패 던지기',col:'#1fa38a'},
-    {id:'thunder',icon:'⚡',name:'번개 망치',power:'번개 내리기',col:'#7c4dff'},
-    {id:'rock',icon:'💪',name:'바위 거인',power:'땅 쿵쾅',col:'#c8742f'},
-    {id:'rope',icon:'🪢',name:'끈끈이 줄',power:'끈끈이 줄 쏘기',col:'#7bc043'}
+    {id:'steel',icon:'🤖',name:'강철 슈트',power:'빔 쏘기',col:'#8fa3b8',move:'🚀 하늘 날기'},
+    {id:'shield',icon:'🛡️',name:'별방패 대장',power:'방패 던지기',col:'#1fa38a',move:'🛡️ 방패 돌진'},
+    {id:'thunder',icon:'⚡',name:'번개 망치',power:'번개 내리기',col:'#7c4dff',move:'⚡ 하늘 날기'},
+    {id:'rock',icon:'💪',name:'바위 거인',power:'땅 쿵쾅',col:'#c8742f',move:'💪 슈퍼 점프'},
+    {id:'rope',icon:'🪢',name:'끈끈이 줄',power:'끈끈이 줄 쏘기',col:'#7bc043',move:'🪢 줄 타기'}
   ];
   var HERO=null,costume=null,costumeOn=null,costumeHero=null;
-  function bounds(av){var p=av.position.clone(),r=av.rotation.clone(),s=av.scale.clone(),par=av.parent;av.position.set(0,0,0);av.rotation.set(0,0,0);av.scale.set(1,1,1);av.updateMatrixWorld(true);
-    var vis=[];av.traverse(function(o){if(o.userData&&o.userData.jbCostume)vis.push(o)});vis.forEach(function(o){o.visible=false});
-    var b=new T.Box3().setFromObject(av);vis.forEach(function(o){o.visible=true});av.position.copy(p);av.rotation.copy(r);av.scale.copy(s);av.updateMatrixWorld(true);return b}
+  /* ---------- 몸 재기: 몸통·머리·팔·다리 크기를 캐릭터마다 잰다 ---------- */
+  function avg(a){var s=0;a.forEach(function(v){s+=v});return s/(a.length||1)}
+  function anatomy(av){
+    var arms=av.userData.arms||[],legs=av.userData.legs||[];
+    var sp=av.position.clone(),sr=av.rotation.clone(),ss=av.scale.clone(),ar=arms.map(function(a){return a.rotation.clone()}),lr=legs.map(function(l){return l.rotation.clone()});
+    av.position.set(0,0,0);av.rotation.set(0,0,0);av.scale.set(1,1,1);arms.forEach(function(a){a.rotation.set(0,0,0)});legs.forEach(function(l){l.rotation.set(0,0,0)});av.updateMatrixWorld(true);
+    var A={};
+    try{
+      var all=new T.Box3(),big=null,bigV=0;av.traverse(function(o){if(!o.isMesh)return;var b=new T.Box3().setFromObject(o);if(b.isEmpty())return;all.union(b);var q=o;while(q&&q!==av){if(arms.indexOf(q)>=0||legs.indexOf(q)>=0)return;q=q.parent}var sz=b.getSize(V3()),vol=sz.x*sz.y*sz.z;if(vol>bigV){bigV=vol;big=b}});
+      if(all.isEmpty())all.setFromObject(av);A.y0=all.min.y;A.top=all.max.y;A.H=Math.max(.5,all.max.y-all.min.y);A.Wd=Math.max(.25,all.max.x-all.min.x);A.zf=all.max.z;A.zb=all.min.z;
+      var limb=function(o){var b=new T.Box3().setFromObject(o),p=o.getWorldPosition(V3()),s=o.getWorldScale(V3());if(b.isEmpty())return null;
+        return {g:o,top:(b.max.y-p.y)/s.y,bot:(b.min.y-p.y)/s.y,r:Math.max(.025,Math.max(b.max.x-b.min.x,b.max.z-b.min.z)/2/s.x),cx:((b.min.x+b.max.x)/2-p.x)/s.x,cz:((b.min.z+b.max.z)/2-p.z)/s.z,px:p.x,py:p.y,pz:p.z}};
+      A.arms=arms.map(limb).filter(Boolean);A.legs=legs.map(limb).filter(Boolean);
+      A.shoulder=A.arms.length?avg(A.arms.map(function(a){return a.py})):A.y0+A.H*.62;
+      A.hip=A.legs.length?avg(A.legs.map(function(l){return l.py})):A.y0+A.H*.3;
+      var tb=new T.Box3(),hb=new T.Box3(),cut=A.shoulder+(A.shoulder-A.hip)*.12;
+      av.traverse(function(o){if(!o.isMesh)return;var q=o;while(q&&q!==av){if(arms.indexOf(q)>=0||legs.indexOf(q)>=0)return;q=q.parent}
+        var b=new T.Box3().setFromObject(o);if(b.isEmpty())return;var c=b.getCenter(V3());if(c.y>cut)hb.union(b);else if(c.y>A.hip-.05)tb.union(b)});
+      if(tb.isEmpty()||tb.max.y-tb.min.y<.05)tb.set(V3(-A.Wd*.3,A.hip,-A.Wd*.2),V3(A.Wd*.3,A.shoulder,A.Wd*.2));
+      if(hb.isEmpty())hb.set(V3(-A.Wd*.3,A.shoulder,-A.Wd*.3),V3(A.Wd*.3,A.top,A.Wd*.3));
+      var hw=Math.max(hb.max.x-hb.min.x,hb.max.z-hb.min.z);if(hb.max.y-hb.min.y>hw*1.6)hb.min.y=hb.max.y-hw*1.1;
+      /* 공처럼 둥근 친구(팔이 아래쪽): 가장 큰 몸통 공의 위쪽을 머리, 아래쪽을 몸으로 */
+      A.round=(A.shoulder-A.y0)<A.H*.45&&!!big;if(A.round){var bh=big.max.y-big.min.y;hb.copy(big);hb.min.y=big.min.y+bh*.42;tb.copy(big);tb.max.y=big.min.y+bh*.5;tb.min.y=big.min.y+bh*.08;var shr=(big.max.x-big.min.x)*.14;tb.min.x+=shr;tb.max.x-=shr;tb.min.z+=shr*.6;tb.max.z-=shr*.6}
+      /* 몸통이 팔 사이보다 넓게 잡히면(치마·꼬리) 팔 안쪽으로 줄인다 */
+      if(A.arms.length>1){var inner=Math.abs(A.arms[0].px-A.arms[1].px)-A.arms[0].r*1.2;if(inner>.1&&tb.max.x-tb.min.x>inner){var cx=(tb.min.x+tb.max.x)/2;tb.min.x=cx-inner/2;tb.max.x=cx+inner/2}}
+      A.torso={c:tb.getCenter(V3()),s:tb.getSize(V3())};A.head={c:hb.getCenter(V3()),s:hb.getSize(V3()),min:hb.min.clone(),max:hb.max.clone()};
+      var e=window.jbAvatarEye&&window.jbAvatarEye[city.style];A.eye=e&&!A.round?Math.min(hb.max.y,Math.max(hb.min.y,e)):A.head.c.y;
+    }finally{
+      av.position.copy(sp);av.rotation.copy(sr);av.scale.copy(ss);arms.forEach(function(a,i){a.rotation.copy(ar[i])});legs.forEach(function(l,i){l.rotation.copy(lr[i])});av.updateMatrixWorld(true);
+    }
+    return A}
+
+  /* ---------- 옷감 · 모양 ---------- */
+  var MATS={};function mat(k,f){return MATS[k]||(MATS[k]=f())}
+  function starShape(n,ro,ri){var s=new T.Shape();for(var i=0;i<n*2;i++){var a=i/(n*2)*TAU+PI/2,rr=i%2?ri:ro,x=Math.cos(a)*rr,y=Math.sin(a)*rr;if(i)s.lineTo(x,y);else s.moveTo(x,y)}s.closePath();return s}
+  var STAR=new T.ExtrudeGeometry(starShape(5,1,.45),{depth:.3,bevelEnabled:false});
+  var BOLT=(function(){var s=new T.Shape(),p=[[-.15,1],[.45,1],[.1,.25],[.5,.25],[-.35,-1],[-.05,-.12],[-.42,-.12]];p.forEach(function(q,i){if(i)s.lineTo(q[0],q[1]);else s.moveTo(q[0],q[1])});s.closePath();return new T.ExtrudeGeometry(s,{depth:.3,bevelEnabled:false})})();
+  var HEMI=new T.SphereGeometry(1,20,10,0,TAU,0,PI*.52),DODE=new T.DodecahedronGeometry(1,0),CONE=new T.ConeGeometry(1,1,12,1,true);
+  function webTex(){var c=document.createElement('canvas');c.width=c.height=128;var x=c.getContext('2d');x.fillStyle='#3d9a3a';x.fillRect(0,0,128,128);
+    x.strokeStyle='rgba(255,255,255,.9)';x.lineWidth=2.2;var cx=64,cy=64;for(var i=0;i<12;i++){var a=i/12*TAU;x.beginPath();x.moveTo(cx,cy);x.lineTo(cx+Math.cos(a)*110,cy+Math.sin(a)*110);x.stroke()}
+    for(var r=12;r<100;r+=15){x.beginPath();for(var j=0;j<=12;j++){var b=j/12*TAU,px=cx+Math.cos(b)*r,py=cy+Math.sin(b)*r;if(j)x.quadraticCurveTo(cx+Math.cos(b-TAU/24)*(r*.82),cy+Math.sin(b-TAU/24)*(r*.82),px,py);else x.moveTo(px,py)}x.stroke()}
+    var t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.colorSpace=T.SRGBColorSpace||t.colorSpace;return t}
+  function flameMat(col){return new T.MeshBasicMaterial({color:col,transparent:true,opacity:.85,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide})}
+
+  /* ---------- 히어로 옷 입히기 ---------- */
   function buildCostume(av,h){
-    var b=bounds(av),H=Math.max(.6,b.max.y-b.min.y),Wd=Math.max(.3,b.max.x-b.min.x),y0=b.min.y,zf=b.max.z,zb=b.min.z;
-    var eye=(window.jbAvatarEye&&window.jbAvatarEye[city.style])||(y0+H*.7),head=(b.max.y-eye)*1.05,sh=y0+H*.48,chest=y0+H*.36;
-    var g=new T.Group();g.userData.jbCostume=true;
-    var tz=zf*.55;/* 몸통 앞 */
-    function cape(col){var c=new T.Mesh(new T.PlaneGeometry(Wd*1.25,H*.62,1,4),M(col,{side:T.DoubleSide,roughness:.6,emissive:col,emissiveIntensity:.25}));c.geometry.translate(0,-H*.31,0);c.position.set(0,sh+H*.04,zb*.75);c.rotation.x=.12;g.add(c);g.userData.cape=c}
-    function emblem(mat,shape){var e=part(g,shape||cyl,mat,0,chest,tz+.01,Wd*.2,shape?Wd*.2:.03,shape?.04:Wd*.2,shape?0:PI/2);return e}
-    function arm(k){return av.userData.arms&&av.userData.arms[k]}
-    var handY=-(H*.24),hand={add:function(o){(arm(1)||g).add(o);if(!arm(1)){o.position.x+=Wd*.5;o.position.y+=sh}}};
-    if(h.id==='steel'){var mt=M('#b8c4d0',{metalness:.85,roughness:.25}),red=M('#2c5d8f',{metalness:.7,roughness:.3});
-      part(g,ball,mt,0,chest,tz*.6,Wd*.36,H*.17,Math.max(.12,zf*.75));emblem(GL('#6ff3ff',2.5));
-      part(g,new T.TorusGeometry(1,.18,8,24,PI),red,0,eye+head*.05,0,head*1.0,head*1.0,head*1.0,0,0,0);
-      part(g,box,GL('#6ff3ff',1.8),0,eye,zf*.98,head*.9,head*.12,.03);
-      [-1,1].forEach(function(s){part(g,ball,mt,s*Wd*.42,sh,0,Wd*.15,Wd*.12,Wd*.15)});
-      var bt=new T.Mesh(cyl,GL('#9ff6ff',2));bt.scale.set(Wd*.08,.08,Wd*.08);bt.position.y=-H*.27;bt.visible=false;(arm(0)||g).add(bt);g.userData.jet=bt}
-    else if(h.id==='shield'){cape('#1fa38a');emblem(M('#ffd23f'),new T.OctahedronGeometry(1,0));
-      part(g,box,M('#1fa38a'),0,eye+head*.55,0,head*1.9,head*.35,head*1.9);
-      var sd=new T.Group();sd.scale.setScalar(1.5);sd.position.set(Wd*.08,handY,Wd*.3);sd.rotation.y=PI/2;
-      part(sd,cyl,M('#e8e8e8',{metalness:.6}),0,0,0,Wd*.36,.04,Wd*.36,PI/2);part(sd,cyl,M('#1fa38a',{metalness:.5}),0,0,.025,Wd*.28,.04,Wd*.28,PI/2);part(sd,new T.OctahedronGeometry(1,0),M('#ffd23f',{metalness:.4}),0,0,.06,Wd*.13,Wd*.13,.03);
-      (arm(0)||g).add(sd);if(!arm(0))sd.position.set(-Wd*.55,sh-.1,0);g.userData.prop=sd}
-    else if(h.id==='thunder'){cape('#7c4dff');emblem(GL('#ffe14a',1.4),new T.OctahedronGeometry(1,0));
-      [-1,1].forEach(function(s){part(g,new T.ConeGeometry(1,1,4),M('#d9d9e8',{metalness:.7}),s*head*.95,eye+head*.5,0,head*.18,head*.6,head*.08,0,0,-s*.5)});
-      var hm=new T.Group();hm.position.set(0,handY-.02,Wd*.12);part(hm,cyl,M('#6b4a2c'),0,.12,0,.05,.5,.05);part(hm,box,M('#b4bcc6',{metalness:.85,roughness:.25,emissive:'#7c4dff',emissiveIntensity:.25}),0,-.16,0,Wd*.6,Wd*.34,Wd*.34);
-      hand.add(hm);g.userData.prop=hm}
-    else if(h.id==='rock'){var rk=M('#c8742f',{roughness:.9,flatShading:true}),dk=M('#8a4a1c',{roughness:.9,flatShading:true});var dg=new T.DodecahedronGeometry(1,0);
-      [-1,1].forEach(function(s){part(g,dg,rk,s*Wd*.48,sh+.02,0,Wd*.22);var a=arm(s<0?0:1);if(a){part(a,dg,rk,0,-H*.27,0,Wd*.24)}});
-      part(g,dg,dk,0,chest,tz*.7,Wd*.3,H*.12,Math.max(.1,zf*.6));part(g,box,M('#5a3a1c'),0,eye+head*.35,0,head*1.95,head*.2,head*1.9)}
-    else if(h.id==='rope'){emblem(M('#ffffff'),new T.OctahedronGeometry(1,0));
-      part(g,new T.TorusGeometry(1,.14,8,24),M('#7bc043'),0,eye,0,head*.98,head*.98,head*.98,PI/2);
-      [-1,1].forEach(function(s){part(g,ball,M('#ffffff',{emissive:'#ffffff',emissiveIntensity:.3}),s*head*.38,eye+head*.05,zf*.98,head*.22,head*.16,.03)});
-      part(g,new T.TorusGeometry(1,.25,6,18),M('#f2e6c9'),Wd*.42,y0+H*.3,0,Wd*.12,Wd*.12,Wd*.12,0,PI/2);
-      part(g,box,M('#7bc043'),0,y0+H*.31,0,Wd*.75,H*.04,Math.max(.12,zf*1.1))}
+    var A=anatomy(av),g=new T.Group();g.userData.jbCostume=true;g.userData.jets=[];
+    var TO=A.torso,HD=A.head,Wd=A.Wd,H=A.H,y0=A.y0;
+    var fz=function(pz){return TO.c.z+TO.s.z*(1+pz)/2+.006};
+    function shell(m,pad,py){return part(g,box,m,TO.c.x,TO.c.y+(py||0),TO.c.z,TO.s.x*(1+pad)+.03,TO.s.y*(1+pad*.4)+.02,TO.s.z*(1+pad)+.03)}
+    function band(m,f,hgt,pad){var y=TO.c.y-TO.s.y/2+TO.s.y*f;return part(g,box,m,TO.c.x,y,TO.c.z,TO.s.x*(1+pad)+.04,Math.max(.02,TO.s.y*hgt),TO.s.z*(1+pad)+.04)}
+    function onFront(geo,m,f,size,pad,rz){var y=TO.c.y-TO.s.y/2+TO.s.y*f,s=Math.min(TO.s.x,TO.s.y)*size;var o=part(g,geo,m,TO.c.x,y,fz(pad),s,s,s*.25,0,0,rz||0);return o}
+    function disc(m,f,pad,k){var y=TO.c.y-TO.s.y/2+TO.s.y*f,rr=Math.min(TO.s.x,TO.s.y)*k;return part(g,cyl,m,TO.c.x,y,fz(pad)+.01,rr,.04,rr,PI/2)}
+    function sleeve(L,m,f0,f1,k,geo){var ya=L.top+(L.bot-L.top)*f0,yb=L.top+(L.bot-L.top)*f1;return part(L.g,geo||cyl,m,L.cx,(ya+yb)/2,L.cz,L.r*k,Math.max(.02,Math.abs(yb-ya)),L.r*k)}
+    function tip(L,m,k,geo,dy){return part(L.g,geo||ball,m,L.cx,L.bot+L.r*(dy==null?.4:dy),L.cz,L.r*k)}
+    function pads(m,k,geo){A.arms.forEach(function(L){part(g,geo||ball,m,L.px+(L.px>0?L.r*.3:-L.r*.3),L.py,L.pz+L.cz,L.r*k)})}
+    function helmetFull(m,k){return part(g,ball,m,HD.c.x,HD.c.y,HD.c.z,HD.s.x/2*k+.012,HD.s.y/2*k+.012,HD.s.z/2*k+.012)}
+    function helmetTop(m,k){var y=Math.max(HD.c.y-HD.s.y*.05,A.eye+HD.s.y*.1),ry=(HD.max.y-y)*1.1+.02;return part(g,HEMI,m,HD.c.x,y,HD.c.z,HD.s.x/2*k+.012,ry,HD.s.z/2*k+.012)}
+    var faceZ=HD.c.z+HD.s.z*.575+.012,leg=A.legs,arm=A.arms;
+    function cape(col,len){var c=new T.Mesh(new T.PlaneGeometry(TO.s.x*1.55+.06,H*(len||.62),1,4),M(col,{side:T.DoubleSide,roughness:.6,emissive:col,emissiveIntensity:.25}));c.geometry.translate(0,-H*(len||.62)/2,0);c.position.set(TO.c.x,A.shoulder+H*.03,TO.c.z-TO.s.z*.62-.02);c.rotation.x=.12;g.add(c);g.userData.cape=c}
+    function jet(L,col,k){var f=new T.Mesh(CONE,flameMat(col));f.rotation.x=PI;f.scale.set(L.r*(k||1.1),L.r*6,L.r*(k||1.1));f.position.set(L.cx,L.bot-L.r*3,L.cz);f.visible=false;L.g.add(f);g.userData.jets.push(f);return f}
+    if(h.id==='steel'){
+      var sv=mat('st_sv',function(){return M('#c9d3dc',{metalness:.85,roughness:.22})}),nv=mat('st_nv',function(){return M('#23395d',{metalness:.7,roughness:.3})}),cy=mat('st_cy',function(){return GL('#6ff3ff',2.4)});
+      shell(sv,.16);band(nv,.08,.2,.2);band(nv,.55,.05,.19);disc(cy,.68,.17,.18);
+      part(g,box,nv,TO.c.x,TO.c.y+TO.s.y*.05,TO.c.z-TO.s.z*.62-.04,TO.s.x*.7,TO.s.y*.55,TO.s.z*.3);/* 등 날개통 */
+      [-1,1].forEach(function(s){var bx=TO.c.x+s*TO.s.x*.22,by=TO.c.y-TO.s.y*.1,bz=TO.c.z-TO.s.z*.72-.06;part(g,cyl,sv,bx,by,bz,TO.s.x*.13,TO.s.y*.5,TO.s.x*.13);
+        var f=new T.Mesh(CONE,flameMat('#7fe8ff'));f.rotation.x=PI;f.scale.set(TO.s.x*.12,TO.s.y*.9,TO.s.x*.12);f.position.set(bx,by-TO.s.y*.7,bz);f.visible=false;g.add(f);g.userData.jets.push(f)});
+      pads(sv,2.1);arm.forEach(function(L){sleeve(L,sv,0,.62,1.45);sleeve(L,nv,.62,1,1.6);tip(L,cy,.9,cyl,.1)});
+      leg.forEach(function(L){sleeve(L,sv,0,.7,1.45);sleeve(L,nv,.7,1,1.6);jet(L,'#8ff4ff',1.2)});
+      helmetFull(sv,1.16);
+      part(g,ball,nv,HD.c.x,A.eye-HD.s.y*.06,HD.c.z+HD.s.z*.3,HD.s.x*.42,HD.s.y*.34,HD.s.z*.3);
+      [-1,1].forEach(function(s){part(g,box,cy,HD.c.x+s*HD.s.x*.2,A.eye+HD.s.y*.02,faceZ+.025,HD.s.x*.26,HD.s.y*.07,.02)});
+      part(g,box,cy,HD.c.x,A.eye-HD.s.y*.3,faceZ+.02,HD.s.x*.3,HD.s.y*.03,.02);
+    }else if(h.id==='shield'){
+      var tl=mat('sh_tl',function(){return M('#1fa38a',{roughness:.5})}),wh=mat('sh_wh',function(){return M('#f4f4f4',{roughness:.5})}),gd=mat('sh_gd',function(){return M('#ffd23f',{metalness:.4,roughness:.35,emissive:'#7a5a00',emissiveIntensity:.3})}),dk=mat('sh_dk',function(){return M('#123c5a',{roughness:.55})}),br=mat('sh_br',function(){return M('#6b3e1f',{roughness:.7})});
+      cape('#1fa38a');shell(tl,.14);[.08,.2,.32].forEach(function(f,i){band(i%2?tl:wh,f,.1,.17)});band(br,.0,.06,.2);
+      onFront(STAR,gd,.68,.55,.16);
+      arm.forEach(function(L){sleeve(L,tl,0,.6,1.4);sleeve(L,br,.6,1,1.65)});pads(dk,1.7);
+      leg.forEach(function(L){sleeve(L,dk,0,.7,1.4);sleeve(L,br,.7,1,1.7)});
+      helmetTop(tl,1.06);part(g,STAR,gd,HD.c.x,HD.max.y-HD.s.y*.28,faceZ-HD.s.z*.08,HD.s.x*.17,HD.s.x*.17,.05);
+      [-1,1].forEach(function(s){part(g,new T.ConeGeometry(1,1,4),wh,HD.c.x+s*HD.s.x*.6,HD.c.y+HD.s.y*.2,HD.c.z,HD.s.x*.06,HD.s.y*.35,HD.s.x*.15,0,0,-s*1.1)});
+      var sd=new T.Group(),L0=arm[0],rad=Math.max(.16,Wd*.4);
+      part(sd,cyl,mat('sh_sd0',function(){return M('#e8e8e8',{metalness:.6,roughness:.3})}),0,0,0,rad,.05,rad,PI/2);part(sd,cyl,tl,0,0,.03,rad*.78,.05,rad*.78,PI/2);part(sd,cyl,wh,0,0,.05,rad*.52,.05,rad*.52,PI/2);part(sd,STAR,gd,0,0,.06,rad*.36,rad*.36,.05);
+      if(L0){sd.position.set(L0.cx+(L0.px<0?-1:1)*L0.r*1.8,L0.top+(L0.bot-L0.top)*.62,L0.cz);sd.rotation.y=(L0.px<0?-1:1)*PI/2;L0.g.add(sd)}else{sd.position.set(-Wd*.6,A.shoulder-.1,0);g.add(sd)}
+      g.userData.prop=sd;
+    }else if(h.id==='thunder'){
+      var ch=mat('th_ch',function(){return M('#3a3d4a',{metalness:.6,roughness:.35})}),sl=mat('th_sl',function(){return M('#d9dde6',{metalness:.85,roughness:.2})}),yl=mat('th_yl',function(){return GL('#ffe14a',1.8)}),pu=mat('th_pu',function(){return M('#5b2fbf',{roughness:.5})});
+      cape('#7c4dff',.7);shell(ch,.15);band(sl,.05,.08,.19);onFront(BOLT,yl,.6,.5,.16);
+      [-1,1].forEach(function(s){part(g,cyl,sl,TO.c.x+s*TO.s.x*.28,TO.c.y+TO.s.y*.28,fz(.16)+.01,TO.s.x*.09,.03,TO.s.x*.09,PI/2)});
+      pads(sl,2.2,DODE);arm.forEach(function(L){sleeve(L,ch,0,.45,1.35);sleeve(L,sl,.45,.92,1.6);tip(L,pu,.9)});
+      leg.forEach(function(L){sleeve(L,ch,0,.6,1.4);sleeve(L,sl,.6,1,1.65)});
+      helmetTop(sl,1.06);[-1,1].forEach(function(s){var w=part(g,new T.ConeGeometry(1,1,4),sl,HD.c.x+s*HD.s.x*.62,HD.c.y+HD.s.y*.38,HD.c.z,HD.s.x*.12,HD.s.y*.75,HD.s.x*.05,0,0,-s*.55)});
+      var L1=arm[1]||arm[0],hm=new T.Group(),hs=Math.max(.2,Wd*.55);
+      part(hm,cyl,mat('th_wd',function(){return M('#6b4a2c',{roughness:.8})}),0,hs*.3,0,hs*.09,hs*1.0,hs*.09);
+      part(hm,box,mat('th_hd',function(){return M('#b4bcc6',{metalness:.9,roughness:.2,emissive:'#7c4dff',emissiveIntensity:.35})}),0,-hs*.25,0,hs*1.05,hs*.6,hs*.6);
+      [-1,1].forEach(function(s){part(hm,BOLT,yl,s*hs*.53,-hs*.25,0,hs*.16,hs*.22,.02,0,s*PI/2,0)});
+      if(L1){hm.position.set(L1.cx,L1.bot-hs*.05,L1.cz+L1.r*1.3);L1.g.add(hm)}else{hm.position.set(Wd*.6,A.shoulder-.3,0);g.add(hm)}
+      g.userData.prop=hm;
+      var sp=new T.Group();g.add(sp);g.userData.sparks=sp;
+      for(var i=0;i<4;i++){var ln=new T.Line(new T.BufferGeometry().setFromPoints([V3(),V3(),V3(),V3()]),new T.LineBasicMaterial({color:i%2?'#fff59a':'#c9b8ff',transparent:true}));sp.add(ln)}
+    }else if(h.id==='rock'){
+      var rk=mat('rk_rk',function(){return M('#c8742f',{roughness:.9,flatShading:true})}),dk2=mat('rk_dk',function(){return M('#8a4a1c',{roughness:.95,flatShading:true})}),lv=mat('rk_lv',function(){return GL('#ff7a1a',2.2)});
+      g.userData.scale=1.45;
+      shell(dk2,.12);
+      for(var k=0;k<7;k++){var a=k/7*TAU,yy=TO.c.y+(k%3-1)*TO.s.y*.28;part(g,DODE,k%2?rk:dk2,TO.c.x+Math.sin(a)*TO.s.x*.52,yy,TO.c.z+Math.cos(a)*TO.s.z*.62,TO.s.x*.24)}
+      disc(lv,.62,.13,.12);
+      pads(rk,2.6,DODE);arm.forEach(function(L){sleeve(L,dk2,0,.55,1.5,DODE);sleeve(L,rk,.45,.85,1.75,DODE);tip(L,rk,3.0,DODE,.3)});
+      leg.forEach(function(L){sleeve(L,rk,0,.75,1.6,DODE);tip(L,dk2,2.0,DODE,.2)});
+      for(var q2=0;q2<8;q2++){var a2=q2/8*TAU;part(g,DODE,q2%2?rk:dk2,HD.c.x+Math.sin(a2)*HD.s.x*.46,HD.max.y-HD.s.y*(.1+(q2%2)*.06),HD.c.z+Math.cos(a2)*HD.s.z*.46,HD.s.x*(q2%2?.15:.18))}
+    }else if(h.id==='rope'){
+      var wb=mat('rp_wb',function(){var t=webTex();t.repeat.set(1,1);return new T.MeshStandardMaterial({map:t,roughness:.6})}),wb2=mat('rp_wb2',function(){var t=webTex();t.repeat.set(1,2);return new T.MeshStandardMaterial({map:t,roughness:.6})}),
+          wt=mat('rp_wt',function(){return M('#ffffff',{emissive:'#ffffff',emissiveIntensity:.35,roughness:.3})}),bk=mat('rp_bk',function(){return M('#1d2a1d',{roughness:.5})}),gr=mat('rp_gr',function(){return M('#2f7d2c',{roughness:.55})});
+      shell(wb,.14);band(gr,.0,.12,.17);onFront(new T.OctahedronGeometry(1,0),wt,.66,.42,.16);
+      arm.forEach(function(L){sleeve(L,wb2,0,1,1.4);part(L.g,cyl,wt,L.cx,L.bot+L.r*1.6,L.cz,L.r*1.7,L.r*1.2,L.r*1.7)});
+      leg.forEach(function(L){sleeve(L,wb2,0,.8,1.4);sleeve(L,gr,.8,1,1.6)});
+      helmetFull(wb,1.15);
+      [-1,1].forEach(function(s){part(g,ball,bk,HD.c.x+s*HD.s.x*.24,A.eye+HD.s.y*.04,faceZ-.015,HD.s.x*.2,HD.s.y*.17,.03,0,0,s*.35);part(g,ball,wt,HD.c.x+s*HD.s.x*.24,A.eye+HD.s.y*.04,faceZ+.002,HD.s.x*.16,HD.s.y*.13,.03,0,0,s*.35)});
+      part(g,new T.TorusGeometry(1,.28,6,18),mat('rp_rope',function(){return M('#f2e6c9',{roughness:.8})}),TO.c.x+TO.s.x*.62,TO.c.y-TO.s.y*.32,TO.c.z,TO.s.x*.18,TO.s.x*.18,TO.s.x*.18,0,PI/2);
+    }
     var aura=new T.Mesh(new T.RingGeometry(Wd*.75,Wd*.95,32),new T.MeshBasicMaterial({color:h.col,transparent:true,opacity:.7,side:T.DoubleSide,depthWrite:false}));aura.rotation.x=-PI/2;aura.position.y=y0+.03;g.add(aura);g.userData.aura=aura;
-    av.add(g);return g}
+    g.userData.A=A;av.add(g);return g}
   function dropCostume(){if(costume&&costume.parent)costume.parent.remove(costume);if(costume&&costume.userData.extra)costume.userData.extra.forEach(function(o){o.parent&&o.parent.remove(o)});costume=null;costumeOn=null;costumeHero=null}
   function ensureCostume(){var av=cityAvatars[city.style];if(!HERO){if(costume)dropCostume();return}
     if(costume&&costumeOn===av&&costumeHero===HERO)return;dropCostume();
     var before=[];av.traverse(function(o){before.push(o)});costume=buildCostume(av,HERO);var extra=[];av.traverse(function(o){if(before.indexOf(o)<0&&!isIn(o,costume))extra.push(o)});costume.userData.extra=extra;costumeOn=av;costumeHero=HERO}
   function isIn(o,g){while(o){if(o===g)return true;o=o.parent}return false}
-  function transform(h){HERO=h;ensureCostume();closePicker();
+  function transform(h){if(FLY.mode)resetFly();HERO=h;ensureCostume();closePicker();if(h)transformFx(h);lastUi='';
     var a=ac();if(a){[523,659,784,1047].forEach(function(f,i){tone(f,f,.16,'triangle',.08,i*.09)})}
-    if(h){sparkle(cityAvatars[city.style].position,h.col);say('변신! 나는 '+h.name+'!','🦸 변신! 나는 '+h.name+'!');if(!V.on){V.next=Math.min(V.next,6)}}
+    if(h){sparkle(cityAvatars[city.style].position,h.col);say('변신! 나는 '+h.name+'!','🦸 변신! 나는 '+h.name+'!');if(!V.on){V.next=Math.min(V.next,8)}
+      var sk=SKILL[h.id];clearTimeout(transform.tip);transform.tip=setTimeout(function(){if(HERO===h&&!V.on)say(sk.name+' 버튼을 눌러 봐요',sk.icon+' '+sk.name+' 버튼을 눌러 봐요!')},2600)}
     else say('원래 모습으로 돌아왔어요','🙂 원래 모습으로 돌아왔어요')}
 
   /* ---------- 버튼과 고르기 창 ---------- */
@@ -13995,13 +14080,13 @@ try{
     '#heroPick .box{background:#fff;border-radius:22px;padding:14px 16px;max-width:92vw;font-family:"Apple SD Gothic Neo","Noto Sans KR",sans-serif;text-align:center}'+
     '#heroPick h3{margin:2px 0 10px;font-size:19px}#heroPick .row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}'+
     '#heroPick button{border:0;border-radius:16px;padding:9px 10px;min-width:86px;font:800 14px inherit;color:#fff;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer}'+
-    '#heroPick button b{font-size:28px}#heroPick button.off{background:#9aa3ad}'+
-    'body.jb-ride #kidHero,body.jb-rocket #kidHero{display:none!important}';
+    '#heroPick button b{font-size:28px}#heroPick button i{font-style:normal;font-size:11px;font-weight:700;opacity:.92;white-space:nowrap}#heroPick button.off{background:#9aa3ad}'+
+    'body.jb-ride #kidHero,body.jb-rocket #kidHero{display:none!important}#kidHero.kidMapBtn{width:auto;padding:0 14px 0 10px;gap:4px;display:inline-flex;align-items:center;font-size:24px}#kidHero small{font-size:13px;font-weight:900;color:#3b2f22;white-space:nowrap}';
   document.head.appendChild(css);
   var pick=document.createElement('div');pick.id='heroPick';
   pick.innerHTML='<div class="box"><h3>🦸 어떤 히어로로 변신할까?</h3><div class="row"></div></div>';document.body.appendChild(pick);
   var row=pick.querySelector('.row');
-  HEROES.forEach(function(h){var b=document.createElement('button');b.type='button';b.style.background=h.col;b.innerHTML='<b>'+h.icon+'</b>'+h.name;b.onclick=function(e){e.stopPropagation();transform(h)};row.appendChild(b)});
+  HEROES.forEach(function(h){var b=document.createElement('button');b.type='button';b.style.background=h.col;b.innerHTML='<b>'+h.icon+'</b>'+h.name+'<i>'+h.move+'</i>';b.onclick=function(e){e.stopPropagation();transform(h)};row.appendChild(b)});
   var off=document.createElement('button');off.type='button';off.className='off';off.innerHTML='<b>🙂</b>원래대로';off.onclick=function(e){e.stopPropagation();transform(null)};row.appendChild(off);
   pick.addEventListener('click',function(e){if(e.target===pick)closePicker()});
   function openPicker(){pick.classList.add('on');if(typeof clearCityInput==='function')clearCityInput()}
@@ -14054,13 +14139,13 @@ try{
     g.setAttribute('position',new T.BufferAttribute(pos,3));var p=new T.Points(g,new T.PointsMaterial({color:col||'#ffe14a',size:.22,transparent:true}));
     addFx(p,.9,function(o,k,dt){var a=o.geometry.attributes.position;for(var i=0;i<n;i++){a.setXYZ(i,a.getX(i)+vel[i].x*dt,a.getY(i)+vel[i].y*dt,a.getZ(i)+vel[i].z*dt);vel[i].y-=6*dt}a.needsUpdate=true;o.material.opacity=1-k})}
   function vpos(){return V3(V.x,V.y+1,V.z)}
-  function hpos(){var av=cityAvatars[city.style];return V3(av.position.x,av.position.y+.8,av.position.z)}
+  function hpos(){var av=cityAvatars[city.style],k=costume&&costume.userData.scale||1;return V3(av.position.x,av.position.y+.8*k+(FLY.off||0),av.position.z)}
   function power(){
     if(!HERO||!V.on||V.state==='beaten')return;var a=hpos(),b=vpos(),d=a.distanceTo(b);
     city.heading=Math.atan2(b.x-a.x,b.z-a.z);
     var id=HERO.id,hitIn=.35;
     if(id==='steel'){var len=d,bm=new T.Mesh(new T.CylinderGeometry(.09,.09,1,10,1,true),GL('#6ff3ff',3));bm.position.copy(a).lerp(b,.5);bm.scale.y=len;bm.lookAt(b);bm.rotateX(PI/2);
-      addFx(bm,.4,function(o,k){o.material.opacity=1-k;o.scale.x=o.scale.z=1+k*2});bm.material.transparent=true;tone(1400,500,.35,'sawtooth',.05);if(costume&&costume.userData.jet){costume.userData.jet.visible=true;setTimeout(function(){costume&&costume.userData.jet&&(costume.userData.jet.visible=false)},600)}}
+      addFx(bm,.4,function(o,k){o.material.opacity=1-k;o.scale.x=o.scale.z=1+k*2});bm.material.transparent=true;tone(1400,500,.35,'sawtooth',.05)}
     else if(id==='shield'){var sd=new T.Group();part(sd,cyl,M('#e8e8e8',{metalness:.6}),0,0,0,.4,.05,.4,PI/2);part(sd,cyl,M('#1fa38a'),0,0,.03,.3,.05,.3,PI/2);part(sd,new T.OctahedronGeometry(1,0),M('#ffd23f'),0,0,.07,.15,.15,.03);
       if(costume&&costume.userData.prop)costume.userData.prop.visible=false;
       addFx(sd,.9,function(o,k){var u=k<.5?k*2:2-k*2;o.position.copy(hpos()).lerp(vpos(),u);o.rotation.y+=.5;if(k>.98&&costume&&costume.userData.prop)costume.userData.prop.visible=true});hitIn=.45;tone(700,900,.5,'triangle',.05)}
@@ -14079,7 +14164,190 @@ try{
     if(V.hp<=0){V.state='beaten';V.t=0;say('악당이 항복했어요! 다시는 안 그럴게요','🏳️ 악당: 다시는 안 그럴게요!');setTimeout(function(){say('고마워요, 히어로!','🙌 마을 사람들: 고마워요, 히어로!');V.saved++;
       var a=ac();if(a){[659,784,988,1319].forEach(function(f,i){tone(f,f,.2,'triangle',.08,i*.12)})}},1800)}
     else say(V.hp===2?'으악! 아야야':'한 번 더!',V.hp===2?'💥 악당: 으악! 아야야':'💥 한 번 더!')}
-  W.heroes={HEROES:HEROES,V:V,transform:transform,power:power,spawn:spawn,clear:clear,openPicker:openPicker};
+  /* =====================================================================
+     3) 히어로 특별한 움직임 — 날기 · 슈퍼 점프 · 줄 타기 · 방패 돌진
+     ===================================================================== */
+  var SKILL={steel:{icon:'🚀',name:'날기'},thunder:{icon:'⚡',name:'날기'},rock:{icon:'💪',name:'슈퍼 점프'},rope:{icon:'🪢',name:'줄 타기'},shield:{icon:'🛡️',name:'방패 돌진'}};
+  var FLY={mode:null,off:0,vy:0,alt:7,land:false,target:null,safe:null,spd:0,lx:null,lz:null,up:false,down:false,sw:null,dash:null,crouch:0,stomped:false,shake:0,t:0,noStomp:false};
+  var BOX={x0:-140,x1:1170,z0:-340,z1:520};
+  function inBox(x,z){return x>BOX.x0&&x<BOX.x1&&z>BOX.z0&&z<BOX.z1}
+  function blockedAt(x,z){try{return typeof cityBlocked==='function'&&cityBlocked(x,z)}catch(e){return false}}
+  function canMove(){return typeof city!=='undefined'&&city.active&&!city.ride&&!city.shuttle&&cityArea()==='busan'&&!(typeof routeJourney!=='undefined'&&routeJourney)&&!(W.ride&&W.ride.on)&&!document.body.classList.contains('jb-rocket')&&!document.body.classList.contains('jb-mars')&&!(W.rocket&&W.rocket.phase&&W.rocket.phase!=='idle')}
+  function airborne(){return FLY.mode&&FLY.off>1.2}
+  function groundHere(){try{return districtGround()}catch(e){return city.pos.y}}
+  function moveTo(x,z){if(!inBox(x,z))return false;city.pos.x=x;city.pos.z=z;city.pos.y=groundHere();return true}
+  function stepFree(dx,dz){var p=city.pos;if(airborne()){if(!moveTo(p.x+dx,p.z))FLY.wall=1;if(!moveTo(p.x,p.z+dz))FLY.wall=1;return}
+    var ok=true;if(!blockedAt(p.x+dx,p.z))p.x+=dx;else ok=false;if(!blockedAt(p.x,p.z+dz))p.z+=dz;else ok=false;p.y=groundHere();return ok}
+  function resetFly(){FLY.stompOnLand=false;FLY.searched=false;FLY.retry=0;FLY.mode=null;FLY.off=0;FLY.vy=0;FLY.land=false;FLY.target=null;FLY.sw=null;FLY.dash=null;FLY.crouch=0;FLY.up=FLY.down=false;setJets(false);if(ropeLine)ropeLine.visible=false}
+  function setJets(on){if(costume&&costume.userData.jets)costume.userData.jets.forEach(function(j){j.visible=!!on})}
+  function findLanding(){var p=city.pos;if(!blockedAt(p.x,p.z))return {x:p.x,z:p.z};
+    function free(x,z){return inBox(x,z)&&!blockedAt(x,z)&&!blockedAt(x+.6,z)&&!blockedAt(x-.6,z)&&!blockedAt(x,z+.6)&&!blockedAt(x,z-.6)}
+    for(var r=2.5;r<=280;r+=(r<34?2.5:r<120?8:14)){var n=Math.min(32,Math.max(8,Math.round(r*1.4)));for(var i=0;i<n;i++){var a=i/n*TAU+city.heading,x=p.x+Math.sin(a)*r,z=p.z+Math.cos(a)*r;if(free(x,z))return {x:x,z:z}}}
+    return FLY.safe?{x:FLY.safe.x,z:FLY.safe.z}:null}
+  function startLanding(){FLY.mode='fly';FLY.land=true;FLY.searched=true;FLY.retry=0;FLY.target=findLanding();FLY.sw=null;FLY.dash=null;if(ropeLine)ropeLine.visible=false}
+  /* 히어로마다 특별한 움직임 */
+  function skill(){
+    if(!HERO||!canMove())return;var id=HERO.id;
+    if(id==='steel'||id==='thunder'){
+      if(FLY.mode==='fly'&&!FLY.land){startLanding();say('사뿐히 내려가요','🛬 사뿐히 내려가요');return}
+      if(FLY.mode)return;
+      FLY.mode='fly';FLY.land=false;FLY.alt=8;FLY.vy=0;FLY.target=null;
+      if(id==='steel'){setJets(true);tone(180,620,.9,'sawtooth',.05);noise(1.1,.25,1400);say('하늘을 날아요! 위로 아래로 버튼으로 높이를 바꿔요','🚀 하늘을 날아요! ⬆️⬇️ 버튼으로 높이를 바꿔요')}
+      else{bolt(V3(city.pos.x,city.pos.y,city.pos.z));noise(.8,.5,500);say('번개 타고 날아올라요!','⚡ 번개 타고 날아올라요!')}
+    }else if(id==='rock'){
+      if(FLY.mode)return;FLY.mode='jump';FLY.crouch=.22;FLY.vy=0;FLY.stomped=false;FLY.noStomp=false;tone(120,90,.25,'square',.06);say('슈퍼 점프!','💪 슈퍼 점프!');
+    }else if(id==='rope'){
+      if(FLY.mode==='swing'&&FLY.sw&&FLY.sw.t<FLY.sw.dur*.4)return;
+      if(FLY.mode&&FLY.mode!=='swing'&&FLY.mode!=='jump')return;
+      var dir=city.heading||0,D=17,sx=city.pos.x,sz=city.pos.z,o0=FLY.off;
+      var an=V3(sx+Math.sin(dir)*D*.55,city.pos.y+o0+11,sz+Math.cos(dir)*D*.55);
+      FLY.mode='swing';FLY.sw={t:0,dur:1.3,dir:dir,D:D,sx:sx,sz:sz,o0:o0,an:an,px:sx,pz:sz};FLY.vy=0;
+      tone(1800,600,.25,'square',.03);if(!skill.ropeSaid||performance.now()-skill.ropeSaid>9000){skill.ropeSaid=performance.now();say('줄을 타고 날아가요!','🪢 줄을 타고 날아가요!')}
+    }else if(id==='shield'){
+      if(FLY.mode)return;FLY.mode='dash';FLY.dash={t:0,dur:.8,dir:city.heading||0,hit:false,trail:0};tone(500,1100,.35,'triangle',.06);noise(.4,.2,2400);
+      if(!skill.dashSaid||performance.now()-skill.dashSaid>9000){skill.dashSaid=performance.now();say('방패 돌진!','🛡️ 방패 돌진!')}
+    }
+  }
+  var ropeLine=null;
+  function bolt(at){var pts=[],top=at.clone().add(V3(0,18,0));for(var i=0;i<=10;i++){var p=top.clone().lerp(at,i/10);if(i&&i<10){p.x+=(Math.random()-.5)*1.4;p.z+=(Math.random()-.5)*1.4}pts.push(p)}
+    var ln=new T.Line(new T.BufferGeometry().setFromPoints(pts),new T.LineBasicMaterial({color:'#fff59a',transparent:true}));addFx(ln,.5,function(o,k){o.material.opacity=Math.random()>.3?1-k:0});
+    var gl=new T.PointLight('#c9b8ff',30,25);gl.position.copy(at).add(V3(0,3,0));addFx(gl,.35,function(o,k){o.intensity=30*(1-k)})}
+  function ringFx(at,col,size,life){var rg=new T.Mesh(new T.TorusGeometry(1,.12,6,40),new T.MeshBasicMaterial({color:col,transparent:true,depthWrite:false}));rg.rotation.x=PI/2;rg.position.copy(at);
+    addFx(rg,life||.7,function(o,k){var r=.5+k*size;o.scale.set(r,r,1+k*2);o.material.opacity=1-k})}
+  function dust(at,n,col){var g=new T.BufferGeometry(),pos=new Float32Array(n*3),vel=[];for(var i=0;i<n;i++){pos[i*3]=at.x;pos[i*3+1]=at.y+.2;pos[i*3+2]=at.z;var a=Math.random()*TAU,s=3+Math.random()*5;vel.push(V3(Math.cos(a)*s,1+Math.random()*3,Math.sin(a)*s))}
+    g.setAttribute('position',new T.BufferAttribute(pos,3));var p=new T.Points(g,new T.PointsMaterial({color:col||'#c9a27a',size:.5,transparent:true,depthWrite:false}));
+    addFx(p,1.1,function(o,k,dt){var a=o.geometry.attributes.position;for(var i=0;i<n;i++){a.setXYZ(i,a.getX(i)+vel[i].x*dt,Math.max(at.y,a.getY(i)+vel[i].y*dt),a.getZ(i)+vel[i].z*dt);vel[i].multiplyScalar(.94);vel[i].y-=4*dt}a.needsUpdate=true;o.material.opacity=1-k})}
+  function villainNear(r){return V.on&&V.state==='bully'&&Math.hypot(city.pos.x-V.x,city.pos.z-V.z)<r}
+  function stomp(){var at=V3(city.pos.x,city.pos.y+.1,city.pos.z);ringFx(at,'#c8742f',9,.7);ringFx(at,'#ffcf8a',5,.5);dust(at,46);noise(.7,.75,180);tone(90,40,.5,'sine',.15);FLY.shake=.45;
+    if(villainNear(11)){hit()}else if(!stomp.said||performance.now()-stomp.said>10000){stomp.said=performance.now();say('쿵! 땅이 흔들려요','💥 쿵! 땅이 흔들려요')}}
+  function landPuff(){var at=V3(city.pos.x,city.pos.y+.1,city.pos.z);ringFx(at,HERO?HERO.col:'#fff',2.5,.5);dust(at,18,'#e8e2d6')}
+  function tickSkill(dt,t){
+    FLY.t+=dt;if(FLY.shake>0)FLY.shake=Math.max(0,FLY.shake-dt);
+    if(!FLY.mode){FLY.off=0;if(canMove()&&!blockedAt(city.pos.x,city.pos.z))FLY.safe={x:city.pos.x,z:city.pos.z};FLY.lx=city.pos.x;FLY.lz=city.pos.z;return}
+    if(!HERO||!canMove()){resetFly();return}
+    var p=city.pos;if(FLY.lx!=null){var sp=Math.hypot(p.x-FLY.lx,p.z-FLY.lz)/Math.max(dt,.001);FLY.spd+=(Math.min(sp,30)-FLY.spd)*Math.min(1,dt*5)}FLY.lx=p.x;FLY.lz=p.z;
+    if(!blockedAt(p.x,p.z)&&FLY.mode!=='swing')FLY.safe={x:p.x,z:p.z};
+    var m=FLY.mode;
+    if(m==='fly'){
+      var want;
+      if(FLY.land){
+        var tg=FLY.target;if(!tg&&!FLY.searched){FLY.searched=true;tg=FLY.target=findLanding()}
+        if(!tg){want=0}
+        else{var dx=tg.x-p.x,dz=tg.z-p.z,d=Math.hypot(dx,dz);
+          if(d>.35){var v=Math.min(d>60?24:16,Math.max(4,d*1.6))*dt,k=Math.min(1,v/d);moveTo(p.x+dx*k,p.z+dz*k);city.heading=Math.atan2(dx,dz);want=FLY.stompOnLand?Math.max(2.4,Math.min(FLY.off,4)):Math.max(3,Math.min(FLY.off,8))}
+          else want=0}
+        if(want===0&&blockedAt(p.x,p.z)&&tg&&Math.hypot(tg.x-p.x,tg.z-p.z)<.35&&(FLY.retry=(FLY.retry||0)+1)<4){FLY.target=findLanding()}
+      }else{
+        var up=FLY.up||(city.keys&&(city.keys.has('Space')||(city.airKeys&&city.airKeys.has('Space')))),dn=FLY.down||(city.keys&&city.keys.has('KeyC'));
+        FLY.alt=Math.max(2.5,Math.min(30,FLY.alt+((up?1:0)-(dn?1:0))*7*dt));want=FLY.alt}
+      var dif=want-FLY.off,rate=dif>0?Math.min(dif,Math.max(2,dif*2.2)*dt):Math.max(dif,-Math.max(3,Math.min(7,-dif*1.6))*dt);FLY.off+=rate;
+      if(FLY.land&&want===0&&FLY.off<.04){FLY.off=0;if(FLY.stompOnLand)stomp();else{landPuff();tone(400,200,.2,'sine',.06)}resetFly();return}
+      if(HERO.id==='steel'){setJets(true);if(costume)costume.userData.jets.forEach(function(j,i){j.scale.y=j.userData.sy||(j.userData.sy=j.scale.y);j.scale.y=j.userData.sy*(.75+Math.random()*.5+Math.min(1,FLY.spd/14)*.4)})}
+    }else if(m==='jump'){
+      if(FLY.crouch>0){FLY.crouch-=dt;if(FLY.crouch<=0){FLY.vy=FLY.noStomp?0:19;ringFx(V3(p.x,p.y+.1,p.z),'#c8742f',3,.4);dust(V3(p.x,p.y,p.z),14)}}
+      else{FLY.off+=FLY.vy*dt;FLY.vy-=24*dt;
+        if(!FLY.noStomp){var rem=Math.max(0,(FLY.vy+Math.sqrt(Math.max(0,FLY.vy*FLY.vy+48*FLY.off)))/24),lx2=p.x+Math.sin(city.heading)*(5*rem+.8),lz2=p.z+Math.cos(city.heading)*(5*rem+.8);if(!blockedAt(lx2,lz2))stepFree(Math.sin(city.heading)*5*dt,Math.cos(city.heading)*5*dt)}
+        if(FLY.vy<0&&FLY.off<2.6&&blockedAt(p.x,p.z)){FLY.off=Math.max(FLY.off,2.6);var so=!FLY.noStomp&&HERO.id==='rock';startLanding();FLY.stompOnLand=so;return}
+        if(FLY.off<=0){FLY.off=0;if(!FLY.noStomp&&HERO.id==='rock')stomp();else landPuff();resetFly();return}}
+    }else if(m==='swing'){
+      var S=FLY.sw;S.t+=dt;var u=Math.min(1,S.t/S.dur),h=(1-Math.cos(PI*u))/2,nx=S.sx+Math.sin(S.dir)*S.D*h,nz=S.sz+Math.cos(S.dir)*S.D*h;
+      if(!moveTo(nx,nz)){S.t=S.dur;u=1}
+      FLY.off=Math.max(0,S.o0*(1-u)+5.5*Math.sin(PI*u)+(u>.5?0:0));
+      if(!ropeLine){ropeLine=new T.Line(new T.BufferGeometry().setFromPoints([V3(),V3()]),new T.LineBasicMaterial({color:'#ffffff'}));scene.add(ropeLine)}
+      var hp=hpos(),ra=ropeLine.geometry.attributes.position;ropeLine.visible=u<.92;ra.setXYZ(0,hp.x,hp.y+.5,hp.z);ra.setXYZ(1,S.an.x,S.an.y,S.an.z);ra.needsUpdate=true;ropeLine.geometry.computeBoundingSphere();
+      if(u>=1){if(ropeLine)ropeLine.visible=false;FLY.sw=null;
+        if(blockedAt(p.x,p.z)){FLY.off=Math.max(FLY.off,2.6);startLanding()}
+        else if(FLY.off>.05){FLY.mode='jump';FLY.vy=1;FLY.crouch=0;FLY.noStomp=true}
+        else{landPuff();resetFly()}}
+    }else if(m==='dash'){
+      var Dd=FLY.dash;Dd.t+=dt;var k2=Dd.t/Dd.dur,spd=17*(k2<.75?1:Math.max(0,(1-k2)*4));
+      var ok=stepFree(Math.sin(Dd.dir)*spd*dt,Math.cos(Dd.dir)*spd*dt);city.heading=Dd.dir;FLY.off=Math.sin(Math.min(1,k2)*PI)*.35;
+      Dd.trail-=dt;if(Dd.trail<=0){Dd.trail=.07;sparkle(V3(p.x,p.y+.2,p.z),'#ffd23f')}
+      if(!Dd.hit&&villainNear(3.8)){Dd.hit=true;hit()}
+      if(ok===false&&k2<.9){Dd.t=Dd.dur;tone(160,90,.2,'square',.07);ringFx(V3(p.x+Math.sin(Dd.dir)*.8,p.y+.8,p.z+Math.cos(Dd.dir)*.8),'#ffd23f',1.5,.3)}
+      if(Dd.t>=Dd.dur){resetFly()}
+    }
+    /* 번개 망치: 몸에 찌릿찌릿 */
+    if(costume&&costume.userData.sparks){var sp2=costume.userData.sparks,A=costume.userData.A,on=FLY.mode==='fly'||Math.random()<.04;sp2.children.forEach(function(ln,i){ln.visible=on&&Math.random()>.35;if(!ln.visible)return;var a=ln.geometry.attributes.position,yb=A.y0+A.H*(.2+Math.random()*.6),ang=Math.random()*TAU,rad=A.Wd*.65;
+      for(var j=0;j<4;j++){a.setXYZ(j,Math.cos(ang+j*.35)*rad*(1+Math.random()*.3),yb+(Math.random()-.5)*.3,Math.sin(ang+j*.35)*rad*(1+Math.random()*.3))}a.needsUpdate=true})}
+  }
+  /* 달리기 · 날기 빠르기 */
+  if(typeof shiftCity==='function'){var oShift=shiftCity;shiftCity=function(vel,dt){
+    if(FLY.mode&&!city.ride&&HERO&&canMove()){var k=FLY.mode==='fly'?(FLY.land?0:(HERO.id==='steel'?3.4:3.0)):FLY.mode==='jump'?(FLY.noStomp?1.4:2.0):FLY.mode==='swing'?.5:FLY.mode==='dash'?0:1;
+      if(airborne()){var p=city.pos;moveTo(p.x+vel.x*dt*k,p.z);moveTo(p.x,p.z+vel.z*dt*k);return}
+      if(k!==1){vel=vel.clone().multiplyScalar(k)}}
+    return oShift.call(this,vel,dt)}}
+  /* 다른 곳으로 가면 날기를 끝낸다 */
+  var oGo=W.goPlace;if(typeof oGo==='function')W.goPlace=function(){resetFly();return oGo.apply(this,arguments)};
+
+  /* ---------- 특별한 움직임 버튼 ---------- */
+  var css2=document.createElement('style');
+  css2.textContent='#kidSkill{background:linear-gradient(170deg,#fff6d6,#ffd98a)}#kidSkill.fly{background:linear-gradient(170deg,#e4f7ff,#9fd8ff)}'+
+    'body.jb-hero #kidJump,body.jb-fly #kidBoard,body.jb-fly #kidHome{display:none!important}#kidFlyUp,#kidFlyDown{display:none}body.jb-flyctl #kidFlyUp,body.jb-flyctl #kidFlyDown{display:grid}';
+  document.head.appendChild(css2);
+  function hold(b,key){function on(e){e.preventDefault();e.stopPropagation();FLY[key]=true}function off(){FLY[key]=false}
+    b.addEventListener('pointerdown',on);['pointerup','pointercancel','pointerleave','lostpointercapture'].forEach(function(n){b.addEventListener(n,off)})}
+  function mkSkillBtn(){if(document.getElementById('kidSkill'))return;var j=document.getElementById('kidJump');if(!j)return;
+    var b=document.createElement('button');b.id='kidSkill';b.type='button';b.className='kidBtn';b.hidden=true;b.innerHTML='<b aria-hidden="true">🚀</b><span>날기</span>';
+    b.addEventListener('click',function(e){e.stopPropagation();skill()});j.parentNode.insertBefore(b,j);
+    [['kidFlyUp','⬆️','위로','up'],['kidFlyDown','⬇️','아래로','down']].forEach(function(q){var c=document.createElement('button');c.id=q[0];c.type='button';c.className='kidBtn';c.innerHTML='<b aria-hidden="true">'+q[1]+'</b><span>'+q[2]+'</span>';hold(c,q[3]);j.parentNode.insertBefore(c,j)})}
+  setTimeout(mkSkillBtn,0);window.addEventListener('load',mkSkillBtn);
+  var lastUi='';
+  function syncSkillUi(){var b=document.getElementById('kidSkill');if(!b){mkSkillBtn();b=document.getElementById('kidSkill');if(!b)return}
+    var show=!!HERO&&canMove(),flying=FLY.mode==='fly',s=HERO&&SKILL[HERO.id],key=show+'|'+flying+'|'+FLY.land+'|'+(HERO&&HERO.id);
+    document.body.classList.toggle('jb-fly',show&&FLY.mode==='fly');document.body.classList.toggle('jb-flyctl',show&&FLY.mode==='fly'&&!FLY.land);document.body.classList.toggle('jb-hero',show);
+    if(key===lastUi)return;lastUi=key;b.hidden=!show;if(!show)return;
+    b.querySelector('b').textContent=flying?'🛬':s.icon;b.querySelector('span').textContent=flying?(FLY.land?'내려가요':'내려오기'):s.name;b.classList.toggle('fly',flying)}
+  document.addEventListener('keydown',function(e){if(e.code!=='KeyF'||e.repeat)return;var tg=e.target&&e.target.tagName;if(tg==='INPUT'||tg==='TEXTAREA')return;if(HERO&&canMove())skill()});
+
+  /* ---------- 화면 그리기: 높이 · 자세 · 카메라 ---------- */
+  var TF={t:0,dur:1};
+  var oR7p=r.render.bind(r),camMark=V3(1e9,0,0),fv=V3(),dv=V3();
+  r.render=function(s,c){
+    if(s!==scene||!HERO&&!FLY.off&&TF.t<=0)return oR7p(s,c);
+    if(!canMove())return oR7p(s,c);
+    var av=cityAvatars[city.style];if(!av)return oR7p(s,c);
+    var arms=av.userData.arms||[],legs=av.userData.legs||[];
+    var st={y:av.position.y,rx:av.rotation.x,ry:av.rotation.y,ord:av.rotation.order,sx:av.scale.x,sy:av.scale.y,sz:av.scale.z,vis:av.visible,ar:arms.map(function(a){return a.rotation.x}),lr:legs.map(function(l){return l.rotation.x})};
+    var fp=typeof firstPersonCity!=='undefined'&&firstPersonCity,id=HERO&&HERO.id,m=FLY.mode,off=FLY.off,tt=FLY.t;
+    try{
+      var bob=m==='fly'&&off>1?Math.sin(tt*2.2)*.15:0;
+      av.position.y+=off+bob;
+      var k=costume&&costume.userData.scale||1;if(k!==1)av.scale.set(st.sx*k,st.sy*k,st.sz*k);
+      av.rotation.order='YXZ';
+      if(TF.t>0){var q=TF.t/TF.dur;av.rotation.y+=q*q*TAU*2;av.position.y+=Math.sin((1-q)*PI)*.6}
+      var lean=0,mv=Math.min(1,FLY.spd/12);
+      if(m==='fly'&&off>.6){lean=.15+mv*.55;
+        if(id==='steel'){arms.forEach(function(a){a.rotation.x=.35});legs.forEach(function(l,i){l.rotation.x=(i?.08:-.08)+mv*.15})}
+        else{if(arms[1])arms[1].rotation.x=-PI*.95;if(arms[0])arms[0].rotation.x=.3;legs.forEach(function(l,i){l.rotation.x=i?.25:-.05})}
+        if(off>.5&&!fp)av.visible=true}
+      else if(m==='jump'){if(FLY.crouch>0){av.position.y-=.12;arms.forEach(function(a){a.rotation.x=.5})}else{arms.forEach(function(a){a.rotation.x=-2.6});legs.forEach(function(l,i){l.rotation.x=FLY.vy>0?(i?.6:-.6):0})}if(off>.5&&!fp)av.visible=true}
+      else if(m==='swing'){if(arms[1])arms[1].rotation.x=-PI;if(arms[0])arms[0].rotation.x=-.4;legs.forEach(function(l,i){l.rotation.x=-.5-(i?.3:0)});lean=.2;if(!fp)av.visible=true}
+      else if(m==='dash'){lean=.35;var si=arms[0];if(si)si.rotation.x=-1.45;if(arms[1])arms[1].rotation.x=.6}
+      av.rotation.x=lean;
+      /* 카메라: 같이 떠오르고 조금 뒤로 */
+      if(c.position.distanceToSquared(camMark)>1e-8){
+        if(off>.01&&!fp&&typeof cityFocus!=='undefined'){fv.copy(cityFocus);dv.copy(c.position).sub(fv);var dl=dv.length()||1,hz=Math.hypot(dv.x,dv.z)||1,hx=dv.x/hz,hzz=dv.z/hz;
+          if(m==='fly'){var u2=Math.min(1,off/4),pit=Math.max(city.pitch||0,.42+.22*Math.min(1,off/16))*u2+(city.pitch||0)*(1-u2),dist=dl+Math.min(5,off*.4);fv.y+=(off+bob)*.95;
+            c.position.set(fv.x+hx*Math.cos(pit)*dist,fv.y+Math.sin(pit)*dist,fv.z+hzz*Math.cos(pit)*dist)}
+          else{fv.y+=off*.7;c.position.copy(fv).addScaledVector(dv,dl+Math.min(3,off*.35));c.position.y+=off*.12}
+          c.lookAt(fv.x,fv.y+(m==='fly'?0:off*.2),fv.z)}
+        else if(off>.01&&fp){c.position.y+=off}
+        if(FLY.shake>0){var a2=FLY.shake*.5;c.position.x+=(Math.random()-.5)*a2;c.position.y+=(Math.random()-.5)*a2;c.position.z+=(Math.random()-.5)*a2}
+        if(off>.01||FLY.shake>0)camMark.copy(c.position);else camMark.set(1e9,0,0)}
+      av.updateMatrixWorld(true);
+      return oR7p(s,c);
+    }finally{
+      av.position.y=st.y;av.rotation.order=st.ord;av.rotation.x=st.rx;av.rotation.y=st.ry;av.scale.set(st.sx,st.sy,st.sz);av.visible=st.vis;arms.forEach(function(a,i){a.rotation.x=st.ar[i]});legs.forEach(function(l,i){l.rotation.x=st.lr[i]});
+    }
+  };
+  /* 변신 빛기둥 */
+  function transformFx(h){var av=cityAvatars[city.style],at=av.position.clone();TF.t=TF.dur;
+    var pil=new T.Mesh(new T.CylinderGeometry(1,1,1,24,1,true),new T.MeshBasicMaterial({color:h.col,transparent:true,opacity:.35,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide}));pil.position.copy(at);
+    addFx(pil,1.1,function(o,k){o.scale.set(1.1-k*.6,2+k*24,1.1-k*.6);o.position.y=at.y+o.scale.y/2;o.material.opacity=.35*(1-k)});
+    ringFx(at.clone().add(V3(0,.1,0)),h.col,4,.8);ringFx(at.clone().add(V3(0,1,0)),'#ffffff',2.5,.6)}
+
+  W.heroes={HEROES:HEROES,V:V,transform:transform,power:power,spawn:spawn,clear:clear,openPicker:openPicker,FLY:FLY,skill:skill,canMove:canMove,anatomy:anatomy};
 
   /* ---------- 버튼 연결 ---------- */
   function act(){
@@ -14094,9 +14362,12 @@ try{
   /* ---------- 매 프레임 ---------- */
   W.tickers.push(function(dt,t){
     dt=Math.min(dt||.016,.05);
-    try{ensureCostume()}catch(e){}
+    try{ensureCostume()}catch(e){if(!ensureCostume.w){ensureCostume.w=1;console.warn('히어로 옷',e)}}
+    if(TF.t>0)TF.t=Math.max(0,TF.t-dt);
+    try{tickSkill(dt,t)}catch(e){if(!tickSkill.w){tickSkill.w=1;console.warn('히어로 움직임',e)}resetFly()}
+    try{syncSkillUi()}catch(e){}
     if(costume&&costume.userData.aura){costume.userData.aura.rotation.z=t;costume.userData.aura.material.opacity=.45+Math.sin(t*4)*.25}
-    if(costume&&costume.userData.cape){costume.userData.cape.rotation.x=.12+Math.abs(Math.sin(t*6))*(city.moving||city.speed?.25:.06)}
+    if(costume&&costume.userData.cape){var cm=typeof FLY!=='undefined'?FLY.mode:null,cbase=cm==='fly'&&FLY.off>1?1.05+Math.min(.35,FLY.spd/40):cm?.75:.12;costume.userData.cape.rotation.x=cbase+Math.abs(Math.sin(t*(cm?11:6)))*(cm?.18:(city.moving||city.speed?.25:.06))}
     for(var i=fx.length-1;i>=0;i--){var f=fx[i];f.t+=dt;var k=Math.min(1,f.t/f.life);try{f.fn(f.o,k,dt)}catch(e){}if(k>=1){scene.remove(f.o);fx.splice(i,1)}}
     var ok=canPlay();
     if(!V.on){if(ok){V.next-=dt;if(V.next<=0){if(!spawn())V.next=8;else V.next=HERO?90:180}}return}
@@ -14224,7 +14495,7 @@ try{
 })();
 </script>
 <script>/* 안내 목소리: Soniox 릴스 여성 (속도 1.12, +1.5반음) — voice/make_layer.py 로 만듦 */
-window.jbVoiceClips={"해안경비대윤이랑함께출발정빈철도에온걸환영해요":"voice/v001.mp3", "해안경비대윤이랑함께가요":"voice/v002.mp3", "사막검객루랑함께출발정빈철도에온걸환영해요":"voice/v003.mp3", "사막검객루랑함께가요":"voice/v004.mp3", "도토리수달토리랑함께출발정빈철도에온걸환영해요":"voice/v005.mp3", "도토리수달토리랑함께가요":"voice/v006.mp3", "연무여우모루랑함께출발정빈철도에온걸환영해요":"voice/v007.mp3", "연무여우모루랑함께가요":"voice/v008.mp3", "탄지로랑함께출발정빈철도에온걸환영해요":"voice/v009.mp3", "탄지로랑함께가요":"voice/v010.mp3", "치이카와랑함께출발정빈철도에온걸환영해요":"voice/v011.mp3", "치이카와랑함께가요":"voice/v012.mp3", "하치와레랑함께출발정빈철도에온걸환영해요":"voice/v013.mp3", "하치와레랑함께가요":"voice/v014.mp3", "정빈이랑함께출발정빈철도에온걸환영해요":"voice/v015.mp3", "정빈이랑함께가요":"voice/v016.mp3", "정인형이랑함께출발정빈철도에온걸환영해요":"voice/v017.mp3", "정인형이랑함께가요":"voice/v018.mp3", "아빠랑함께출발정빈철도에온걸환영해요":"voice/v019.mp3", "아빠랑함께가요":"voice/v020.mp3", "엄마랑함께출발정빈철도에온걸환영해요":"voice/v021.mp3", "엄마랑함께가요":"voice/v022.mp3", "예빈이랑함께출발정빈철도에온걸환영해요":"voice/v023.mp3", "예빈이랑함께가요":"voice/v024.mp3", "무궁화호출발":"voice/v025.mp3", "KTX청룡출발":"voice/v026.mp3", "SRT출발":"voice/v027.mp3", "ITX새마을출발":"voice/v028.mp3", "지하철2호선출발":"voice/v029.mp3", "화물열차출발":"voice/v030.mp3", "모노레일3호선출발":"voice/v031.mp3", "통일호출발":"voice/v032.mp3", "새마을호출발":"voice/v033.mp3", "해랑관광열차출발":"voice/v034.mp3", "따라가기":"voice/v035.mp3", "운전석":"voice/v036.mp3", "기차안":"voice/v037.mp3", "기차역":"voice/v038.mp3", "하늘에서":"voice/v039.mp3", "서울역에도착했어요":"voice/v040.mp3", "대전역에도착했어요":"voice/v041.mp3", "동대구역에도착했어요":"voice/v042.mp3", "부산역에도착했어요":"voice/v043.mp3", "명덕역에도착했어요":"voice/v044.mp3", "해안역에도착했어요":"voice/v045.mp3", "정원역에도착했어요":"voice/v046.mp3", "전망공원역에도착했어요":"voice/v047.mp3", "해안환승역에도착했어요":"voice/v048.mp3", "물류단지역에도착했어요":"voice/v049.mp3", "동대구역에내렸어요":"voice/v050.mp3", "명덕역에내렸어요":"voice/v051.mp3", "부산역에내렸어요":"voice/v052.mp3", "기차를먼저골라요":"voice/v053.mp3", "멈춰요":"voice/v054.mp3", "천천히가요":"voice/v055.mp3", "빨리달려요":"voice/v056.mp3", "선로가꽉찼어요잠깐뒤에다시눌러요":"voice/v057.mp3", "일어났어요":"voice/v058.mp3", "자리에앉았어요창밖을봐요":"voice/v059.mp3", "기차역이꽉찼어요조금뒤에다시눌러요":"voice/v060.mp3", "기차에탔어요출발합니다":"voice/v061.mp3", "기차가오고있어요잠깐만요":"voice/v062.mp3", "꼬마기관사모드":"voice/v063.mp3", "처음자리로왔어요":"voice/v064.mp3", "낮이에요":"voice/v065.mp3", "노을이져요":"voice/v066.mp3", "밤이에요":"voice/v067.mp3", "소리를켰어요":"voice/v068.mp3", "정빈철도에온걸환영해요":"voice/v069.mp3", "자동운전끔직접운전해요":"voice/v070.mp3", "앗땅이에요방향을바꿔요":"voice/v071.mp3", "도착했어요내릴수있어요":"voice/v072.mp3", "출항합니다":"voice/v073.mp3", "정빈섬으로출발바다친구들을찾아봐요":"voice/v074.mp3", "부산항구로돌아가요":"voice/v075.mp3", "자동비행끔직접조종해요":"voice/v076.mp3", "이륙하늘로올라가요":"voice/v077.mp3", "활주로끝이에요더빨리달려서이륙해요":"voice/v078.mp3", "착륙했어요":"voice/v079.mp3", "도착했어요비행기에서내릴수있어요":"voice/v080.mp3", "정빈섬으로날아가요창밖을봐요":"voice/v081.mp3", "부산으로돌아가요":"voice/v082.mp3", "비행기에탔어요앞으로밀면활주로를달려요":"voice/v083.mp3", "크루즈선장님이됐어요앞으로밀면출발해요":"voice/v084.mp3", "요트에탔어요앞으로밀면출발해요":"voice/v085.mp3", "내렸어요":"voice/v086.mp3", "자동운전끔":"voice/v087.mp3", "삑타는곳으로가요":"voice/v088.mp3", "삑안녕히가세요":"voice/v089.mp3", "열차가들어오고있습니다안전선뒤로한걸음물러서주세요":"voice/v090.mp3", "문이열립니다열차와승강장사이가넓으니조심하세요":"voice/v091.mp3", "이번역은해안역입니다내리실문은오른쪽입니다":"voice/v092.mp3", "이번역은정원역입니다내리실문은오른쪽입니다":"voice/v093.mp3", "우와고래가점프했어요":"voice/v094.mp3", "상어지느러미가보여요":"voice/v095.mp3", "돌고래친구들이놀고있어요":"voice/v096.mp3", "정빈섬에왔어요모래성을찾아봐요":"voice/v097.mp3", "정빈섬에왔어요곤충박물관이랑잠수함이있어요":"voice/v098.mp3", "창녕우포곤충나라에왔어요곤충친구들을찾아봐요":"voice/v099.mp3", "벚꽃아래에곤충친구들이살아요":"voice/v100.mp3", "멸종위기곤충관이에요우리가지켜야할곤충들이에요":"voice/v101.mp3", "나비가날아다니는온실이에요":"voice/v102.mp3", "잠수함에탔어요넓은바다에서아래버튼을누르면바닷속으로들어가요":"voice/v103.mp3", "잠수바닷속으로내려가요":"voice/v104.mp3", "물위로떠올라요":"voice/v105.mp3", "여기는얕아서잠수할수없어요넓은바다로나가요":"voice/v106.mp3", "위에배가있어서못올라가요":"voice/v107.mp3", "바닷속이에요물고기친구들을찾아봐요":"voice/v108.mp3", "바다거북이헤엄쳐요":"voice/v109.mp3", "해파리가둥실둥실떠다녀요":"voice/v110.mp3", "보물상자를찾았어요":"voice/v111.mp3", "가라앉은배를찾았어요":"voice/v112.mp3", "비행기안이에요빈자리에가서앉아요":"voice/v113.mp3", "안전벨트를매주세요곧출발해요":"voice/v114.mp3", "이륙합니다창밖을봐요":"voice/v115.mp3", "곧착륙해요안전벨트를매주세요":"voice/v116.mp3", "도착했어요일어나서앞문으로내려요":"voice/v117.mp3", "비행기에서내렸어요":"voice/v118.mp3", "처음자리에왔어요":"voice/v119.mp3", "부산역광장에왔어요":"voice/v120.mp3", "서울역앞에왔어요":"voice/v121.mp3", "대전역앞에왔어요":"voice/v122.mp3", "동대구역앞에왔어요":"voice/v123.mp3", "정빈쇼핑몰에왔어요":"voice/v124.mp3", "부산공항에왔어요":"voice/v125.mp3", "부산항크루즈에왔어요":"voice/v126.mp3", "부산마리나요트에왔어요":"voice/v127.mp3", "정빈섬에왔어요":"voice/v128.mp3", "곤충박물관에왔어요":"voice/v129.mp3", "잠수함타는곳에왔어요":"voice/v130.mp3", "정빈섬공항에왔어요":"voice/v131.mp3", "해안환승역에왔어요":"voice/v132.mp3", "물류단지역에왔어요":"voice/v133.mp3", "전망공원에왔어요":"voice/v134.mp3", "동대구역1호선에왔어요":"voice/v135.mp3", "해안역지하철에왔어요":"voice/v136.mp3", "정원역지하철에왔어요":"voice/v137.mp3", "명덕역하늘열차에왔어요":"voice/v138.mp3", "로켓에탔어요발사준비":"voice/v139.mp3", "카운트다운시작":"voice/v140.mp3", "십":"voice/v141.mp3", "구":"voice/v142.mp3", "팔":"voice/v143.mp3", "칠":"voice/v144.mp3", "육":"voice/v145.mp3", "오":"voice/v146.mp3", "사":"voice/v147.mp3", "삼":"voice/v148.mp3", "이":"voice/v149.mp3", "일":"voice/v150.mp3", "점화":"voice/v151.mp3", "발사":"voice/v152.mp3", "부스터분리":"voice/v153.mp3", "1단분리":"voice/v154.mp3", "우주에도착했어요지구가보여요":"voice/v155.mp3", "화성으로출발":"voice/v156.mp3", "곧화성에착륙해요":"voice/v157.mp3", "화성에도착했어요":"voice/v158.mp3", "지구로돌아가요":"voice/v159.mp3", "지구로출발셋둘하나발사":"voice/v160.mp3", "정빈섬에도착했어요":"voice/v161.mp3", "정빈우주센터에왔어요":"voice/v162.mp3", "화성기지에들어왔어요":"voice/v163.mp3", "온실이에요화성에서채소를키워요":"voice/v164.mp3", "화성기지에왔어요":"voice/v165.mp3", "탐사차를탔어요화성을달려봐요":"voice/v166.mp3", "탐사차에서내렸어요":"voice/v167.mp3", "정빈랜드에왔어요롤러코스터랑사파리가있어요":"voice/v168.mp3", "롤러코스터에탔어요안전바를꼭잡아요":"voice/v169.mp3", "출발올라가요":"voice/v170.mp3", "와아아아":"voice/v171.mp3", "정말빨라요":"voice/v172.mp3", "도착재미있었어요":"voice/v173.mp3", "열차가돌아오고있어요조금만기다려요":"voice/v174.mp3", "대관람차에탔어요천천히올라가요":"voice/v175.mp3", "와꼭대기예요바다가다보여요":"voice/v176.mp3", "대관람차끝내려요":"voice/v177.mp3", "회전목마에탔어요신나는음악이나와요":"voice/v178.mp3", "회전목마끝또타요":"voice/v179.mp3", "사파리버스출발동물친구들을만나러가요":"voice/v180.mp3", "사자예요어흥":"voice/v181.mp3", "얼룩말이에요흰색검은색줄무늬예요":"voice/v182.mp3", "기린이에요목이정말길어요":"voice/v183.mp3", "코끼리예요코가정말길어요":"voice/v184.mp3", "곰이인사해요안녕":"voice/v185.mp3", "호랑이예요줄무늬가멋져요":"voice/v186.mp3", "사파리끝동물친구들안녕":"voice/v187.mp3", "바이킹에탔어요꼭잡아요":"voice/v188.mp3", "으아아하늘로올라가요":"voice/v189.mp3", "바이킹끝어지러워요":"voice/v190.mp3", "바이킹이멈추면바로태워줄게요":"voice/v191.mp3", "범퍼카에탔어요왼쪽화면을밀어서운전해요":"voice/v192.mp3", "쿵부딪혔어요":"voice/v193.mp3", "범퍼카끝재미있었어요":"voice/v194.mp3", "퍼레이드가시작돼요광장으로와요":"voice/v195.mp3", "불꽃놀이를시작해요하늘을봐요":"voice/v196.mp3", "우와예쁘다":"voice/v197.mp3", "불꽃놀이끝다음에또봐요":"voice/v198.mp3", "퍼레이드끝안녕":"voice/v199.mp3", "고마워요히어로":"voice/v200.mp3", "도와줘요":"voice/v201.mp3", "변신나는":"voice/v202.mp3", "변신나는강철슈트":"voice/v203.mp3", "변신나는끈끈이줄":"voice/v204.mp3", "변신나는바위거인":"voice/v205.mp3", "변신나는번개망치":"voice/v206.mp3", "변신나는별방패대장":"voice/v207.mp3", "별조각다섯개기지로돌아가요":"voice/v208.mp3", "별조각을다모았어요화성파티를해요":"voice/v209.mp3", "별조각을찾았어요":"voice/v210.mp3", "뿅젤리외계인이도망가요":"voice/v211.mp3", "악당낙서대마왕이나타났어요혼내줘요":"voice/v212.mp3", "악당낙서대마왕이나타났어요히어로로변신해요":"voice/v213.mp3", "악당심술대장이나타났어요혼내줘요":"voice/v214.mp3", "악당심술대장이나타났어요히어로로변신해요":"voice/v215.mp3", "악당풍선도둑이나타났어요혼내줘요":"voice/v216.mp3", "악당풍선도둑이나타났어요히어로로변신해요":"voice/v217.mp3", "악당이항복했어요다시는안그럴게요":"voice/v218.mp3", "안녕나는화성친구야같이가자":"voice/v219.mp3", "외계친구를또만났어요":"voice/v220.mp3", "원래모습으로돌아왔어요":"voice/v221.mp3", "으악아야야":"voice/v222.mp3", "으앗젤리에맞았어요":"voice/v223.mp3", "젤리외계인이다물방울을쏴요":"voice/v224.mp3", "하트가다떨어졌어요기지에서쉬어요":"voice/v225.mp3", "하트가다찼어요":"voice/v226.mp3", "하트가조금남았어요조심해요":"voice/v227.mp3", "한번더":"voice/v228.mp3", "화성모험별조각다섯개를찾아요":"voice/v229.mp3"};
+window.jbVoiceClips={"해안경비대윤이랑함께출발정빈철도에온걸환영해요":"voice/v001.mp3", "해안경비대윤이랑함께가요":"voice/v002.mp3", "사막검객루랑함께출발정빈철도에온걸환영해요":"voice/v003.mp3", "사막검객루랑함께가요":"voice/v004.mp3", "도토리수달토리랑함께출발정빈철도에온걸환영해요":"voice/v005.mp3", "도토리수달토리랑함께가요":"voice/v006.mp3", "연무여우모루랑함께출발정빈철도에온걸환영해요":"voice/v007.mp3", "연무여우모루랑함께가요":"voice/v008.mp3", "탄지로랑함께출발정빈철도에온걸환영해요":"voice/v009.mp3", "탄지로랑함께가요":"voice/v010.mp3", "치이카와랑함께출발정빈철도에온걸환영해요":"voice/v011.mp3", "치이카와랑함께가요":"voice/v012.mp3", "하치와레랑함께출발정빈철도에온걸환영해요":"voice/v013.mp3", "하치와레랑함께가요":"voice/v014.mp3", "정빈이랑함께출발정빈철도에온걸환영해요":"voice/v015.mp3", "정빈이랑함께가요":"voice/v016.mp3", "정인형이랑함께출발정빈철도에온걸환영해요":"voice/v017.mp3", "정인형이랑함께가요":"voice/v018.mp3", "아빠랑함께출발정빈철도에온걸환영해요":"voice/v019.mp3", "아빠랑함께가요":"voice/v020.mp3", "엄마랑함께출발정빈철도에온걸환영해요":"voice/v021.mp3", "엄마랑함께가요":"voice/v022.mp3", "예빈이랑함께출발정빈철도에온걸환영해요":"voice/v023.mp3", "예빈이랑함께가요":"voice/v024.mp3", "무궁화호출발":"voice/v025.mp3", "KTX청룡출발":"voice/v026.mp3", "SRT출발":"voice/v027.mp3", "ITX새마을출발":"voice/v028.mp3", "지하철2호선출발":"voice/v029.mp3", "화물열차출발":"voice/v030.mp3", "모노레일3호선출발":"voice/v031.mp3", "통일호출발":"voice/v032.mp3", "새마을호출발":"voice/v033.mp3", "해랑관광열차출발":"voice/v034.mp3", "따라가기":"voice/v035.mp3", "운전석":"voice/v036.mp3", "기차안":"voice/v037.mp3", "기차역":"voice/v038.mp3", "하늘에서":"voice/v039.mp3", "서울역에도착했어요":"voice/v040.mp3", "대전역에도착했어요":"voice/v041.mp3", "동대구역에도착했어요":"voice/v042.mp3", "부산역에도착했어요":"voice/v043.mp3", "명덕역에도착했어요":"voice/v044.mp3", "해안역에도착했어요":"voice/v045.mp3", "정원역에도착했어요":"voice/v046.mp3", "전망공원역에도착했어요":"voice/v047.mp3", "해안환승역에도착했어요":"voice/v048.mp3", "물류단지역에도착했어요":"voice/v049.mp3", "동대구역에내렸어요":"voice/v050.mp3", "명덕역에내렸어요":"voice/v051.mp3", "부산역에내렸어요":"voice/v052.mp3", "기차를먼저골라요":"voice/v053.mp3", "멈춰요":"voice/v054.mp3", "천천히가요":"voice/v055.mp3", "빨리달려요":"voice/v056.mp3", "선로가꽉찼어요잠깐뒤에다시눌러요":"voice/v057.mp3", "일어났어요":"voice/v058.mp3", "자리에앉았어요창밖을봐요":"voice/v059.mp3", "기차역이꽉찼어요조금뒤에다시눌러요":"voice/v060.mp3", "기차에탔어요출발합니다":"voice/v061.mp3", "기차가오고있어요잠깐만요":"voice/v062.mp3", "꼬마기관사모드":"voice/v063.mp3", "처음자리로왔어요":"voice/v064.mp3", "낮이에요":"voice/v065.mp3", "노을이져요":"voice/v066.mp3", "밤이에요":"voice/v067.mp3", "소리를켰어요":"voice/v068.mp3", "정빈철도에온걸환영해요":"voice/v069.mp3", "자동운전끔직접운전해요":"voice/v070.mp3", "앗땅이에요방향을바꿔요":"voice/v071.mp3", "도착했어요내릴수있어요":"voice/v072.mp3", "출항합니다":"voice/v073.mp3", "정빈섬으로출발바다친구들을찾아봐요":"voice/v074.mp3", "부산항구로돌아가요":"voice/v075.mp3", "자동비행끔직접조종해요":"voice/v076.mp3", "이륙하늘로올라가요":"voice/v077.mp3", "활주로끝이에요더빨리달려서이륙해요":"voice/v078.mp3", "착륙했어요":"voice/v079.mp3", "도착했어요비행기에서내릴수있어요":"voice/v080.mp3", "정빈섬으로날아가요창밖을봐요":"voice/v081.mp3", "부산으로돌아가요":"voice/v082.mp3", "비행기에탔어요앞으로밀면활주로를달려요":"voice/v083.mp3", "크루즈선장님이됐어요앞으로밀면출발해요":"voice/v084.mp3", "요트에탔어요앞으로밀면출발해요":"voice/v085.mp3", "내렸어요":"voice/v086.mp3", "자동운전끔":"voice/v087.mp3", "삑타는곳으로가요":"voice/v088.mp3", "삑안녕히가세요":"voice/v089.mp3", "열차가들어오고있습니다안전선뒤로한걸음물러서주세요":"voice/v090.mp3", "문이열립니다열차와승강장사이가넓으니조심하세요":"voice/v091.mp3", "이번역은해안역입니다내리실문은오른쪽입니다":"voice/v092.mp3", "이번역은정원역입니다내리실문은오른쪽입니다":"voice/v093.mp3", "우와고래가점프했어요":"voice/v094.mp3", "상어지느러미가보여요":"voice/v095.mp3", "돌고래친구들이놀고있어요":"voice/v096.mp3", "정빈섬에왔어요모래성을찾아봐요":"voice/v097.mp3", "정빈섬에왔어요곤충박물관이랑잠수함이있어요":"voice/v098.mp3", "창녕우포곤충나라에왔어요곤충친구들을찾아봐요":"voice/v099.mp3", "벚꽃아래에곤충친구들이살아요":"voice/v100.mp3", "멸종위기곤충관이에요우리가지켜야할곤충들이에요":"voice/v101.mp3", "나비가날아다니는온실이에요":"voice/v102.mp3", "잠수함에탔어요넓은바다에서아래버튼을누르면바닷속으로들어가요":"voice/v103.mp3", "잠수바닷속으로내려가요":"voice/v104.mp3", "물위로떠올라요":"voice/v105.mp3", "여기는얕아서잠수할수없어요넓은바다로나가요":"voice/v106.mp3", "위에배가있어서못올라가요":"voice/v107.mp3", "바닷속이에요물고기친구들을찾아봐요":"voice/v108.mp3", "바다거북이헤엄쳐요":"voice/v109.mp3", "해파리가둥실둥실떠다녀요":"voice/v110.mp3", "보물상자를찾았어요":"voice/v111.mp3", "가라앉은배를찾았어요":"voice/v112.mp3", "비행기안이에요빈자리에가서앉아요":"voice/v113.mp3", "안전벨트를매주세요곧출발해요":"voice/v114.mp3", "이륙합니다창밖을봐요":"voice/v115.mp3", "곧착륙해요안전벨트를매주세요":"voice/v116.mp3", "도착했어요일어나서앞문으로내려요":"voice/v117.mp3", "비행기에서내렸어요":"voice/v118.mp3", "처음자리에왔어요":"voice/v119.mp3", "부산역광장에왔어요":"voice/v120.mp3", "서울역앞에왔어요":"voice/v121.mp3", "대전역앞에왔어요":"voice/v122.mp3", "동대구역앞에왔어요":"voice/v123.mp3", "정빈쇼핑몰에왔어요":"voice/v124.mp3", "부산공항에왔어요":"voice/v125.mp3", "부산항크루즈에왔어요":"voice/v126.mp3", "부산마리나요트에왔어요":"voice/v127.mp3", "정빈섬에왔어요":"voice/v128.mp3", "곤충박물관에왔어요":"voice/v129.mp3", "잠수함타는곳에왔어요":"voice/v130.mp3", "정빈섬공항에왔어요":"voice/v131.mp3", "해안환승역에왔어요":"voice/v132.mp3", "물류단지역에왔어요":"voice/v133.mp3", "전망공원에왔어요":"voice/v134.mp3", "동대구역1호선에왔어요":"voice/v135.mp3", "해안역지하철에왔어요":"voice/v136.mp3", "정원역지하철에왔어요":"voice/v137.mp3", "명덕역하늘열차에왔어요":"voice/v138.mp3", "로켓에탔어요발사준비":"voice/v139.mp3", "카운트다운시작":"voice/v140.mp3", "십":"voice/v141.mp3", "구":"voice/v142.mp3", "팔":"voice/v143.mp3", "칠":"voice/v144.mp3", "육":"voice/v145.mp3", "오":"voice/v146.mp3", "사":"voice/v147.mp3", "삼":"voice/v148.mp3", "이":"voice/v149.mp3", "일":"voice/v150.mp3", "점화":"voice/v151.mp3", "발사":"voice/v152.mp3", "부스터분리":"voice/v153.mp3", "1단분리":"voice/v154.mp3", "우주에도착했어요지구가보여요":"voice/v155.mp3", "화성으로출발":"voice/v156.mp3", "곧화성에착륙해요":"voice/v157.mp3", "화성에도착했어요":"voice/v158.mp3", "지구로돌아가요":"voice/v159.mp3", "지구로출발셋둘하나발사":"voice/v160.mp3", "정빈섬에도착했어요":"voice/v161.mp3", "정빈우주센터에왔어요":"voice/v162.mp3", "화성기지에들어왔어요":"voice/v163.mp3", "온실이에요화성에서채소를키워요":"voice/v164.mp3", "화성기지에왔어요":"voice/v165.mp3", "탐사차를탔어요화성을달려봐요":"voice/v166.mp3", "탐사차에서내렸어요":"voice/v167.mp3", "정빈랜드에왔어요롤러코스터랑사파리가있어요":"voice/v168.mp3", "롤러코스터에탔어요안전바를꼭잡아요":"voice/v169.mp3", "출발올라가요":"voice/v170.mp3", "와아아아":"voice/v171.mp3", "정말빨라요":"voice/v172.mp3", "도착재미있었어요":"voice/v173.mp3", "열차가돌아오고있어요조금만기다려요":"voice/v174.mp3", "대관람차에탔어요천천히올라가요":"voice/v175.mp3", "와꼭대기예요바다가다보여요":"voice/v176.mp3", "대관람차끝내려요":"voice/v177.mp3", "회전목마에탔어요신나는음악이나와요":"voice/v178.mp3", "회전목마끝또타요":"voice/v179.mp3", "사파리버스출발동물친구들을만나러가요":"voice/v180.mp3", "사자예요어흥":"voice/v181.mp3", "얼룩말이에요흰색검은색줄무늬예요":"voice/v182.mp3", "기린이에요목이정말길어요":"voice/v183.mp3", "코끼리예요코가정말길어요":"voice/v184.mp3", "곰이인사해요안녕":"voice/v185.mp3", "호랑이예요줄무늬가멋져요":"voice/v186.mp3", "사파리끝동물친구들안녕":"voice/v187.mp3", "바이킹에탔어요꼭잡아요":"voice/v188.mp3", "으아아하늘로올라가요":"voice/v189.mp3", "바이킹끝어지러워요":"voice/v190.mp3", "바이킹이멈추면바로태워줄게요":"voice/v191.mp3", "범퍼카에탔어요왼쪽화면을밀어서운전해요":"voice/v192.mp3", "쿵부딪혔어요":"voice/v193.mp3", "범퍼카끝재미있었어요":"voice/v194.mp3", "퍼레이드가시작돼요광장으로와요":"voice/v195.mp3", "불꽃놀이를시작해요하늘을봐요":"voice/v196.mp3", "우와예쁘다":"voice/v197.mp3", "불꽃놀이끝다음에또봐요":"voice/v198.mp3", "퍼레이드끝안녕":"voice/v199.mp3", "고마워요히어로":"voice/v200.mp3", "도와줘요":"voice/v201.mp3", "변신나는":"voice/v202.mp3", "변신나는강철슈트":"voice/v203.mp3", "변신나는끈끈이줄":"voice/v204.mp3", "변신나는바위거인":"voice/v205.mp3", "변신나는번개망치":"voice/v206.mp3", "변신나는별방패대장":"voice/v207.mp3", "별조각다섯개기지로돌아가요":"voice/v208.mp3", "별조각을다모았어요화성파티를해요":"voice/v209.mp3", "별조각을찾았어요":"voice/v210.mp3", "뿅젤리외계인이도망가요":"voice/v211.mp3", "악당낙서대마왕이나타났어요혼내줘요":"voice/v212.mp3", "악당낙서대마왕이나타났어요히어로로변신해요":"voice/v213.mp3", "악당심술대장이나타났어요혼내줘요":"voice/v214.mp3", "악당심술대장이나타났어요히어로로변신해요":"voice/v215.mp3", "악당풍선도둑이나타났어요혼내줘요":"voice/v216.mp3", "악당풍선도둑이나타났어요히어로로변신해요":"voice/v217.mp3", "악당이항복했어요다시는안그럴게요":"voice/v218.mp3", "안녕나는화성친구야같이가자":"voice/v219.mp3", "외계친구를또만났어요":"voice/v220.mp3", "원래모습으로돌아왔어요":"voice/v221.mp3", "으악아야야":"voice/v222.mp3", "으앗젤리에맞았어요":"voice/v223.mp3", "젤리외계인이다물방울을쏴요":"voice/v224.mp3", "하트가다떨어졌어요기지에서쉬어요":"voice/v225.mp3", "하트가다찼어요":"voice/v226.mp3", "하트가조금남았어요조심해요":"voice/v227.mp3", "한번더":"voice/v228.mp3", "화성모험별조각다섯개를찾아요":"voice/v229.mp3", "사뿐히내려가요":"voice/v230.mp3", "하늘을날아요위로아래로버튼으로높이를바꿔요":"voice/v231.mp3", "번개타고날아올라요":"voice/v232.mp3", "슈퍼점프":"voice/v233.mp3", "줄을타고날아가요":"voice/v234.mp3", "방패돌진":"voice/v235.mp3", "쿵땅이흔들려요":"voice/v236.mp3", "날기버튼을눌러봐요":"voice/v237.mp3", "슈퍼점프버튼을눌러봐요":"voice/v238.mp3", "줄타기버튼을눌러봐요":"voice/v239.mp3", "방패돌진버튼을눌러봐요":"voice/v240.mp3"};
 </script>
 <style id="kidUiStyle">
 /* ===== 꼬마 기관사 모드: 여섯 살도 혼자 누르는 큰 그림 버튼 화면 ===== */
