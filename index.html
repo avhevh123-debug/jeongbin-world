@@ -896,7 +896,7 @@ body.photo-mode #pcHud,body.photo-mode #cityPanel{opacity:0!important;pointer-ev
 <div class="bootSub">디오라마를 준비하고 있어요</div>
 <div class="bootBar"><i></i></div></div></div>
 <script>setTimeout(function(){var v=document.getElementById('bootVeil');if(v){v.classList.add('hide');setTimeout(function(){v.remove()},700)}},4000)</script>
-<header><small>경부선 · 철도 관제</small><br><strong>정빈 철도기행</strong><br><small id="board">운행 준비</small><small id="travelLocation"></small>
+<style>#jbBoot{position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;background:radial-gradient(circle at 50% 40%,#fff4d8,#f3d9a4);color:#3b2f22;font:900 clamp(26px,7vmin,48px) system-ui,"Apple SD Gothic Neo",sans-serif;transition:opacity .5s}#jbBoot small{display:block;margin-top:10px;font-size:.45em;opacity:.7;text-align:center}#jbBoot.go{opacity:0;pointer-events:none}body.kid-ui header,body.kid-ui aside,body.kid-ui #alert{display:none!important}</style><div id="jbBoot"><div>🚂 정빈 월드<small>준비하고 있어요…</small></div></div><script>document.body.classList.add("kid-ui")</script><header><small>경부선 · 철도 관제</small><br><strong>정빈 철도기행</strong><br><small id="board">운행 준비</small><small id="travelLocation"></small>
 <div id="tripTools"><button id="tripMapOpen" type="button">여행 지도</button><button id="centerGame" type="button">중앙으로</button><button id="journalOpen" type="button" aria-haspopup="dialog">수첩 0/3</button></div>
 <div id="juniorHeader"><button id="juniorReturn" type="button">안전하게 역으로</button><button id="juniorMore" type="button" aria-expanded="false">조작 더 보기</button></div><button type="button" id="districtGuide" hidden aria-label="길 안내 목적지 전환"><i id="guideNeedle" aria-hidden="true">↑</i><span id="guideText"></span></button><div id="heritageHint" hidden><span id="heritageCaption"></span><button type="button" id="heritageWindow" aria-pressed="false">창밖 보기</button></div></header><div id="alert" hidden role="alert"><span id="reason"></span> <button id="recover">긴급 복구</button></div><button type="button" id="screenCtl" aria-pressed="false">전체 화면</button><nav id="sceneZoom" aria-label="카메라 배율">
  <button type="button" id="zoomOut" aria-label="축소">−</button>
@@ -15326,7 +15326,7 @@ body.kid-ui:has(#jbAuto:not([hidden])) #kidToast{top:calc(max(10px,env(safe-area
       <button id="kidMap" class="kidRound kidMapBtn" type="button" aria-label="어디 갈까">🗺️<small>어디 갈까</small></button>
       <button id="kidSound" class="kidRound" type="button" aria-label="소리 끄기">🔊</button>
       <button id="kidDay" class="kidRound" type="button" aria-label="낮 밤 바꾸기">☀️</button>
-      <button id="kidGrown" class="kidRound kidLock" type="button" aria-label="어른 메뉴 · 길게 누르세요"><span aria-hidden="true">🔒</span><small>어른</small><i aria-hidden="true"></i></button>
+      <button id="kidGrown" class="kidRound kidLock" type="button" hidden style="display:none"></button>
     </div>
   </div>
   <div id="kidToast" role="status" aria-live="polite"></div>
@@ -15730,6 +15730,7 @@ try{
 
   /* ---------- 꼬마 모드 켜기/끄기 ---------- */
   function setKid(on,quiet){
+    on=true;/* 어른 모드 없음 */
     kidOn=!!on;
     body.classList.toggle('kid-ui',kidOn);
     if(typeof junior!=='undefined'){junior=kidOn;juniorExpanded=false;if(typeof applyJunior==='function')applyJunior()}
@@ -15748,13 +15749,14 @@ try{
   }
   /* 어른 버튼: 1초 길게 눌러야 열림 */
   (function(){
+    return;/* 어른 버튼 없음 */
     var btn=$k('kidGrown'),timer=0,start=0,raf=0;
     function paint(){var p=Math.min(1,(performance.now()-start)/1000);btn.style.setProperty('--p',p);if(p<1)raf=requestAnimationFrame(paint)}
     function cancel(){clearTimeout(timer);cancelAnimationFrame(raf);btn.style.setProperty('--p',0);if(start&&performance.now()-start<400)kidToast('🔒 어른 메뉴는 길게 눌러요');start=0}
     btn.addEventListener('pointerdown',function(e){
       e.preventDefault();try{btn.setPointerCapture(e.pointerId)}catch(_){}
       start=performance.now();paint();
-      timer=setTimeout(function(){start=0;cancelAnimationFrame(raf);btn.style.setProperty('--p',0);setKid(false)},1000);
+      timer=0;/* 어른 메뉴 없앰: 늘 꼬마 모드 */
     });
     ['pointerup','pointercancel','lostpointercapture'].forEach(function(n){btn.addEventListener(n,cancel)});
     btn.addEventListener('contextmenu',function(e){e.preventDefault()});
@@ -15842,6 +15844,7 @@ try{
 
   /* ---------- 시작 ---------- */
   setKid(true,true);
+  requestAnimationFrame(function(){requestAnimationFrame(function(){var b=document.getElementById('jbBoot');if(b){b.classList.add('go');setTimeout(function(){b.remove()},600)}})});
   if(!kidSound){var mt=$k('musicToggle');if(mt&&mt.getAttribute('aria-pressed')==='true')mt.click()}
   requestAnimationFrame(loop);
   setTimeout(function(){
@@ -15854,7 +15857,7 @@ try{
   window.kidMode={set:setKid,get on(){return kidOn}};
 }catch(e){
   /* 꼬마 모드가 실패해도 원래 게임은 그대로 */
-  try{document.body.classList.remove('kid-ui')}catch(_){}
+  try{document.body.classList.remove('kid-ui');var b=document.getElementById('jbBoot');if(b)b.remove()}catch(_){}
   console.error('kid mode failed',e);
 }
 })();
