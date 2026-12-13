@@ -11810,7 +11810,7 @@ try{
   function dmp(a,b,k,dt){return a+(b-a)*(1-Math.exp(-k*dt))}
   function walkTick(dt){
     if(!FS.path||!FS.path.length){FS.path=null;FS.yaw+=wrapA(FS.face-FS.yaw)*(1-Math.exp(-7*dt));return false}
-    var p=FS.path[0],dx=p.x-FS.x,dz=p.z-FS.z,d=Math.hypot(dx,dz),st=1.8*dt;
+    var p=FS.path[0],dx=p.x-FS.x,dz=p.z-FS.z,d=Math.hypot(dx,dz),st=2.4*dt;
     if(d>.02)FS.yaw+=wrapA(Math.atan2(dx,dz)-FS.yaw)*(1-Math.exp(-10*dt));
     if(d<=st){FS.x=p.x;FS.z=p.z;FS.path.shift();if(!FS.path.length)FS.path=null}else{FS.x+=dx/d*st;FS.z+=dz/d*st}
     return true;
@@ -11824,14 +11824,17 @@ try{
     [14.4,'vest','🦺 구명조끼는 의자 밑에 있어요','구명조끼는 의자 밑에 있어요. 입고 끈을 당겨요'],
     [19.6,'exit','🚪 비상구는 앞쪽과 뒤쪽에 있어요','비상구는 앞쪽과 뒤쪽에 있어요'],
     [24.0,'thanks','🙇 고맙습니다! 즐거운 여행 되세요','고맙습니다! 즐거운 여행 되세요']],DEMO_END=26.8;
+  /* 두 번째 비행부터는 짧게: 안전벨트만 */
+  var DEMO_S=[[0,'belt','🔒 안전벨트는 딸깍! 꼭 매 주세요','안전벨트는 딸깍! 하고 꼭 매 주세요'],[4.6,'thanks','🙇 고맙습니다! 즐거운 여행 되세요','고맙습니다! 즐거운 여행 되세요']],DEMO_S_END=7.4,demoDone=0;
+  function demoList(){return demoDone>0?DEMO_S:DEMO}
   function demoSpot(){var z=C.seat?C.seat.z+1.45:5;return Math.max(ROWS[0]+.6,Math.min(ZF-.75,z))}
   function faTick(dt){
     var t=performance.now()/1000,walking=walkTick(dt),AR=[[0,.12],[0,.12]],bow=0,sw=walking?Math.sin(t*9):0;
     FS.sit=dmp(FS.sit,(FS.st==='seat'&&!walking)?1:0,6,dt);if(FS.waveT>0)FS.waveT-=dt;
     belt.visible=false;mask.visible=tubeM.visible=false;var vestOn=false;
     if(walking){AR=[[-sw*.5,.1],[sw*.5,.1]]}
-    else if(FS.st==='demo'&&C.stage==='demo'&&DEMO[C.demoStep]){
-      var nm=DEMO[C.demoStep][1],u=C.demoT-DEMO[C.demoStep][0];
+    else if(FS.st==='demo'&&C.stage==='demo'&&demoList()[C.demoStep]){
+      var DL=demoList(),nm=DL[C.demoStep][1],u=C.demoT-DL[C.demoStep][0];
       if(nm==='hello'){if(u<3.5)AR[1]=[-.2,2.5+Math.sin(t*9)*.32];else{bow=.42*Math.sin(Math.min(1,(u-3.5)/1.1)*PI);AR=[[-.3,-.1],[-.3,-.1]]}}
       else if(nm==='belt'){var gap=u<1.6?.2:u<2?.2*(1-(u-1.6)/.4):0;
         if(u>=2&&!C.clicked){C.clicked=true;clickSfx()}
@@ -11913,7 +11916,7 @@ try{
   }
   function faToSpot(){FS.st='demo';var dz=demoSpot();if(Math.abs(FS.z-dz)<.05&&Math.abs(FS.x)<.05&&!FS.path)return;goTo(FS.x>.3?[[0,Math.min(8.0,FS.z)],[0,dz]]:[[0,dz]],PI)}
   function startDemo(){C.stage='demo';C.demoT=0;C.demoStep=-1;C.t=0;C.view=0;faToSpot()}
-  function endDemo(){C.stage='seat';C.t=3.9;FS.st='seat';propsOff();goTo([[0,8.0],[JS.x,JS.z]],PI)}
+  function endDemo(){demoDone++;C.stage='seat';C.t=3.9;FS.st='seat';propsOff();goTo([[0,8.0],[JS.x,JS.z]],PI)}
   function standUp(){
     if(C.arrived){C.arrived=false;FS.waveT=3.4;W.hint('🧑‍✈️ 안녕히 가세요! 또 만나요','안녕히 가세요! 또 만나요')}
     if(W.jetChooseClose)W.jetChooseClose();
@@ -12023,9 +12026,9 @@ try{
     else stopEngine();
     if(!C.on)return;
     /* 안전 설명 순서 */
-    if(C.stage==='demo'){C.demoT+=dt;var ni=C.demoStep;while(ni+1<DEMO.length&&C.demoT>=DEMO[ni+1][0])ni++;
-      if(ni!==C.demoStep){C.demoStep=ni;C.clicked=C.popped=false;W.hint(DEMO[ni][2],DEMO[ni][3])}
-      if(C.demoT>=DEMO_END)endDemo()}
+    if(C.stage==='demo'&&!FS.path){var DL=demoList();C.demoT+=dt;var ni=C.demoStep;while(ni+1<DL.length&&C.demoT>=DL[ni+1][0])ni++;
+      if(ni!==C.demoStep){C.demoStep=ni;C.clicked=C.popped=false;W.hint(DL[ni][2],DL[ni][3])}
+      if(C.demoT>=(demoDone>0?DEMO_S_END:DEMO_END))endDemo()}
     document.body.classList.toggle('jb-demo',C.stage==='demo')
     faTick(dt);
     /* 흔들림: 활주로에서는 빠르게 덜덜, 하늘에서는 아주 살짝, 바퀴 닿을 때 쿵 */
@@ -15121,6 +15124,68 @@ try{
 </script>
 
 <script>
+/* ===== 정빈 월드 확장 7-r: 하늘 높이 올라가도 덜 뿌옇게 · 폰에서 아주 작게 보이는 물체는 그리지 않기 ===== */
+(function(){
+'use strict';
+try{
+  var W=window.jbWorld;if(!W||typeof scene==='undefined'||typeof r==='undefined')return;
+
+  /* ---------- 1) 높이에 따라 안개를 걷는다 ----------
+     안개 짙기는 본 게임이 매 프레임 다시 정하므로, 그리기 직전에만 줄였다가 그린 뒤 되돌린다.
+     폰은 그리는 거리(far)도 높이에 맞춰 늘려서 지평선 끝이 뚝 끊겨 보이지 않게 한다(world_layer). */
+  function hazeK(h){return Math.max(.55,Math.min(1,1-(h-10)/110))}
+  W.hazeK=hazeK;
+  var oR=r.render.bind(r);
+  r.render=function(s,c){
+    var f=s&&s.fog,saved=-1;
+    if(s===scene&&f&&f.isFogExp2&&c&&c.position.y>10){saved=f.density;f.density=saved*hazeK(c.position.y)}
+    try{return oR(s,c)}finally{if(saved>=0)f.density=saved}
+  };
+
+  /* ---------- 2) 폰: 화면에서 몇 픽셀밖에 안 되는 물체는 잠깐 숨긴다 ----------
+     (가까워지면 바로 다시 보인다. 크기/거리 비율로 판단, 깜빡이지 않게 숨김·보임 기준을 다르게) */
+  var recs=[],seen=new WeakSet(),idx=0,lastScan=-1e9,HIDE=.009,SHOW=.012,sp=new T.Sphere();
+  /* '보임(visible)' 값은 게임이 '딴 귤인지' 같은 상태로도 읽으므로 건드리지 않는다.
+     대신 카메라 층(layers)만 잠깐 꺼서 그리기에서만 빠지게 한다. 경계 구는 three.js가 이미 만든 것만 쓴다
+     (새로 만들면 아직 자리 안 잡은 물체의 경계가 굳어 버릴 수 있음) */
+  function phoneOn(){return document.body.classList.contains('jb-phone-perf')}
+  function scan(){
+    var avs=(typeof cityAvatars!=='undefined'&&cityAvatars)||[];
+    scene.children.forEach(function(top){
+      if(avs.indexOf(top)>=0||/mini-me/.test(top.name||''))return;
+      top.traverse(function(o){
+        if(seen.has(o)||!o.isMesh||o.isSkinnedMesh||o.frustumCulled===false||!o.geometry)return;
+        var bs=o.isInstancedMesh?o.boundingSphere:o.geometry.boundingSphere;
+        if(!bs||!(bs.radius>0))return;              /* 아직 한 번도 안 그려진 것: 다음에 다시 */
+        seen.add(o);recs.push({o:o,bs:bs,hid:false,mask:0});
+      });
+    });
+  }
+  function hide(e){e.mask=e.o.layers.mask;e.o.layers.mask=0;e.hid=true}
+  function show(e){if(e.o.layers.mask===0)e.o.layers.mask=e.mask||1;e.hid=false}
+  var cp=new T.Vector3(),wasOn=false;
+  W.tickers.push(function(){
+    var now=performance.now(),on=phoneOn();
+    if(!on){if(wasOn){recs.forEach(function(e){if(e.hid)show(e)});wasOn=false}return}
+    wasOn=true;
+    if(now-lastScan>15000){lastScan=now;scan()}
+    if(!recs.length)return;
+    cam.getWorldPosition(cp);
+    var n=Math.min(recs.length,450);
+    for(var k=0;k<n;k++){
+      if(idx>=recs.length)idx=0;var e=recs[idx++],o=e.o;
+      sp.copy(e.bs).applyMatrix4(o.matrixWorld);
+      var dist=Math.max(.01,cp.distanceTo(sp.center)-sp.radius),q=sp.radius/dist;
+      if(e.hid){if(q>SHOW)show(e)}else if(q<HIDE)hide(e);
+    }
+  });
+  W.tinyCull={recs:recs,count:function(){var h=0;recs.forEach(function(e){if(e.hid)h++});return [recs.length,h]}};
+  W.ready7r=true;
+}catch(e){console.warn('확장 7-r',e)}
+})();
+</script>
+
+<script>
 /* ===== 정빈 월드 확장 5: 아이폰에서 빠르게 — 부품 합치기 · 먼 곳 숨기기 · 그림자 덜 자주 ===== */
 (function(){
 'use strict';
@@ -15207,7 +15272,8 @@ try{
     if(frame%3===0)r.shadowMap.needsUpdate=true;
     /* 화면을 돌리면(가로↔세로) 다른 코드가 화질을 다시 올리는 일이 있어 매번 막는다 */
     if(frame%30===0){var pr=(typeof economy!=='undefined'&&economy)?1:1.15;if(r.getPixelRatio()>pr+.01)r.setPixelRatio(pr)}
-    var far=Math.max(600,cam.position.y*2.4+320);
+    /* 높이 올라가면 안개를 걷으므로(7r) 그리는 거리도 늘려 지평선 끝이 끊겨 보이지 않게 */
+    var far=Math.min(1400,Math.max(600,600+(cam.position.y-15)*9));
     if(Math.abs(cam.far-far)>1){cam.far=far;cam.updateProjectionMatrix()}
     if(now-lastCull>250){lastCull=now;
       var cp=cam.position,lim=CULL+Math.max(0,cp.y-30)*1.5;
